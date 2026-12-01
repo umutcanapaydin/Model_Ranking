@@ -57,7 +57,7 @@ from app.workflows.categories import CATEGORIES
 from app.workflows.floors import board_rows, derived_floor
 from app.workflows.rank import build_price_medians, ranked_with_ids
 from app.workflows.recommend import BUDGETS, eligible_for, round_optional_score, round_score
-from app.workflows.registry import MODEL_RULES
+from app.workflows.registry import MODEL_RULES, recent
 from app.workflows.schema import open_readonly
 from app.workflows.serving_bounds import bounds_from_env, egress_problems
 from app.workflows.status_record import read_status
@@ -1731,6 +1731,16 @@ def _read_build_list(path: Path | None, key: str) -> tuple[str, ...]:
     return tuple(str(item) for item in items) if isinstance(items, list) else ()
 
 
+def still_registered(conn: sqlite3.Connection, model_id: str, today: dt.date) -> bool:
+    """Whether the registry would still register a derived model from the rows left: a score with a price, or a
+    score row dated inside the score-only window (D-258, superseding D-157 clause 2's price AND score)."""
+    dates = [row[0] for row in conn.execute("SELECT run_date FROM scores WHERE model_id = ?", (model_id,))]
+    if not dates:
+        return False
+    priced = conn.execute("SELECT 1 FROM pricing WHERE model_id = ? LIMIT 1", (model_id,)).fetchone()
+    return priced is not None or any(recent(run_date, today) for run_date in dates)
+
+
 def _served_without(target: Path, sources: set[str]) -> ServingSummary:
     """What the live artifact would serve with `sources`' rows gone: the baseline on an expiry night.
 
@@ -1754,8 +1764,8 @@ def _served_without(target: Path, sources: set[str]) -> ServingSummary:
         # Every table a source's rows live in (#41: this was a third copy of the list, and missed
         # `access`); one the live artifact predates has nothing to drop.
         present = {row[0] for row in scratch.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
-        # The derived models the expired rows linked (the M19-W1 Tester's M5 and K1). D-157 registers
-        # a derived model only while it has a price and a score, so a build without the source leaves
+        # The derived models the expired rows linked (the M19-W1 Tester's M5 and K1). D-258 registers
+        # a derived model only while it has a score and a price or a recent row, so a build without the source leaves
         # unlinked each one it alone priced or scored. Kept linked here, their board rows read as lost
         # and new (D-179) and their accessibility values as lost (D-173 clause 3). Only these move:
         # every other link stays as the live artifact made it.
@@ -1769,10 +1779,9 @@ def _served_without(target: Path, sources: set[str]) -> ServingSummary:
         for table in (t for t in CARRY_TABLES if t in present):
             scratch.execute(
                 f"DELETE FROM {table} WHERE source IN ({marks})", tuple(sources))  # noqa: S608
+        today = dt.datetime.now(tz=dt.UTC).date()
         for model_id in sorted(touched):
-            priced = scratch.execute("SELECT 1 FROM pricing WHERE model_id = ? LIMIT 1", (model_id,)).fetchone()
-            scored = scratch.execute("SELECT 1 FROM scores WHERE model_id = ? LIMIT 1", (model_id,)).fetchone()
-            if priced and scored:
+            if still_registered(scratch, model_id, today):
                 continue
             for table in (t for t in CARRY_TABLES if t in present):
                 scratch.execute(f"UPDATE {table} SET model_id = NULL WHERE model_id = ?", (model_id,))  # noqa: S608

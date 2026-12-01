@@ -66,14 +66,17 @@ def test_the_build_report_lists_every_drop_the_score_only_models_and_the_duplica
     from app.workflows.build import build
 
     from .test_build import PLANS_YAML, ROSTERS_YAML, _sources
+    from .test_registry_disclosure import AIDER_GPT6, WITH_GPT6
 
     conn = connect(":memory:")
-    report = build(conn, plans_yaml=PLANS_YAML, rosters_yaml=ROSTERS_YAML, sources=_sources(), slices=(),
-                   minimum_models=2)
+    report = build(conn, plans_yaml=PLANS_YAML, rosters_yaml=ROSTERS_YAML,
+                   sources=_sources(pricing=WITH_GPT6, aider=AIDER_GPT6), slices=(), minimum_models=2)
     body = report.as_json()
     assert {"dropped", "score_only", "duplicates"} <= set(body)
     assert body["dropped"] and all(len(entry) == 2 and entry[1] for entry in body["dropped"])
-    assert len(body["dropped"]) == len(report.reconciled.dropped_names)  # every one, never the first 20
+    assert report.reconciled is not None
+    assert len(body["dropped"]) == len(set(report.reconciled.dropped_names))  # every one, never the first 20
+    assert "mystery-model-9" in {name for name, _ in body["dropped"]}
     assert all(len(entry[0]) <= 80 for entry in body["dropped"])  # upstream text, bounded
 
 
