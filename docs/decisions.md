@@ -2760,6 +2760,8 @@ length bound.
 
 **Amended by D-166 (2026-09-25)**: a moving, undated API alias never creates a derived model (added at M21-W4, #200).
 
+**Status:** clause 2's threshold superseded by D-258 (2026-12-01): a rule-less model registers from a recent score alone (#642).
+
 ---
 
 ## D-158 — The nightly refresh fetches the Epoch bundle itself
@@ -7227,3 +7229,53 @@ review at 1.2 (clause 7) counts what escaped.
 
 **Revisit when:** clause 7's report shows a defect that escaped through an exempted path, or 1.2 ships, whichever is
 first.
+
+## D-258 — A model with no rule and no price reaches the app from a recent score; tail joins; nothing drops silently
+
+**Owner ruling:** 2026-12-01, in chat, on #642: the owner reported *(translated)* "some newly released models are
+missing from the app", approved the design, and set conditions a-e.
+
+**Supersedes D-157 clause 2's threshold** (a price AND a score). D-157's clauses 1, 3 and 4, its grammar and its
+amendments stand.
+
+**Decision:**
+1. **Score-only registration.** A name no curated rule matches is still normalised by D-157's grammar. Its derived
+   id is registered with a price, as before, or with no price when one of its score rows has a `run_date` within
+   `SCORE_ONLY_WINDOW_DAYS` (365, one constant in `registry.py`) of the build's date.
+   - A row with no `run_date` does not count.
+   - The window reads the row's own date, as the owner chose. Arena and LiveBench date every row with the board's
+     publish date, so their older models count too (about 215 models on the 2026-11-30 state).
+2. **Its name is the source's.** A derived model's display is `_derived_display`'s, a board's own spelling under
+   D-157's second amendment. An id that is not itself a valid display (64 characters of the closed alphabet) is
+   never served as a name; that model is dropped with that reason (#631).
+3. **Tail joins.** A price-less score id joins a priced id in two cases:
+   - it is that id plus a date tail (`deepseek-v4.1-flash20261017` joins `deepseek-v4.1-flash`);
+   - that id is the only priced id adding a version tail to it (`muse-ember` joins `muse-ember1.0`).
+
+   A moving alias (D-166) is never a parent. Several priced versions, and a base and instruct pair, never join
+   (clause 3 of D-157): they stay apart and are counted.
+4. **An unpriced model's row on a priced board is kept.** Its model is listed in `unpriced_models` (D-218 clause
+   1's field), never in `models` with a null price. Budget picks still skip it.
+5. **Disclosure.** The build report names every dropped name with its reason, the score-only models, and the
+   duplicates left. `/health` counts the score-only models.
+6. **A row that gains its link is the row it was.** The board guards name a linked row by its model and an unlinked
+   one by its spelling key (D-179, D-220). A row D-258 newly links read as one row lost and one row new; on the
+   2026-11-30 state that refused 26 Arena boards at about 37% lost. `refresh.relinked` reads a candidate's newly
+   linked row as the served unlinked row of the same key, one for one. A row arriving new, a row of another
+   spelling, and a row losing its link are judged as before. The owner accepts the first night on the dry run's
+   report (#643), with no D-251 addition, since no guard refuses it.
+7. **iOS 1.1.0.** If build 9 renders such a row wrongly, the server withholds those rows from 1.1.0 until 1.2.
+
+**Rationale:** On 2026-11-30, 485 score names (435 models) matched no rule and found no price under their spelling.
+The build report listed 20 of them; the rest dropped silently. `Inkling 2 Mini`, `Muse Spark` and `Nemotron 3 Ultra`
+were on Arena and Epoch from 2026-11-25 and in no list. Golden Rule 3 (D-210) asks for the most correct list for
+every question. A list missing the newest models is not that, and a curated rule per model is the hand work D-157
+set out to end.
+
+**Mitigation if violated:** A junk spelling with a recent row becomes a model; on the dry run, an agent
+(`Amazon-Web-Search-Agent`) and a run configuration (`claude-fable-5-2-fallback`) did. The grammar (D-157's closed
+decoration list), the display bound (64 characters, closed alphabet) and the growth guards (D-132,
+`MAX_SURFACE_GAIN`) still apply to every row that arrives new. The build report names every score-only model.
+
+**Revisit when:** a score-only registration is found serving a model that does not exist, or two releases are
+merged by a tail join.

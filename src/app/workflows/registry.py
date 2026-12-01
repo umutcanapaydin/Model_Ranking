@@ -11,10 +11,11 @@ This table is curated data — the project's core IP. Review at every closure.
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import re
 import sqlite3
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from app.workflows.schema import EFFORT_LEVELS, EFFORT_UNSPECIFIED
 
@@ -675,8 +676,27 @@ def derive_identity(name: str, *, media: bool = False) -> DerivedIdentity | None
     return _derive(unbracketed, media=False) if derived is None and unbracketed != name else derived
 
 
-def _derive(name: str, *, media: bool) -> DerivedIdentity | None:
+#: D-258 clause 5 (#642): why the grammar derived no id, for the build report.
+WHY_MODALITY = "a different product (the modality guard)"
+WHY_FINE_TUNE = "a fine-tune, its owner's model (D-157)"
+WHY_UNREADABLE = "the grammar reads no product id in it"
+WHY_NO_LETTER = "an id with no letter names no product"
+WHY_MOVING = "a moving alias names no one release (D-166)"
+
+
+def underivable_reason(name: str) -> str:
+    """Why `derive_identity` derives nothing for a text name: the reason of its last reading."""
+    why: list[str] = []
+    _derive(name, media=False, why=why)
+    if (unbracketed := _unbracketed(name)) != name:
+        _derive(unbracketed, media=False, why=why)
+    return why[-1] if why else WHY_UNREADABLE
+
+
+def _derive(name: str, *, media: bool, why: list[str] | None = None) -> DerivedIdentity | None:
+    why = [] if why is None else why
     if not media and any(rx.search(name) for _, rx in _MODALITY_RX):
+        why.append(WHY_MODALITY)
         return None
     text = name.strip()
     effort: str | None = None
@@ -689,6 +709,7 @@ def _derive(name: str, *, media: bool) -> DerivedIdentity | None:
         text = _MEDIA_BRACKETS.sub("-", text).strip("-")
     text = text.rsplit("/", 1)[-1].lower()         # the route: `openrouter/openai/...`
     if text.startswith("ft:"):
+        why.append(WHY_FINE_TUNE)
         return None                                # a fine-tune is its owner's model, not the base
     text = _decorated(text, "@", _AT_DECORATION)
     text, routed = _without_heads(text)
@@ -700,8 +721,15 @@ def _derive(name: str, *, media: bool) -> DerivedIdentity | None:
     text = re.sub(r"(?<=\d)-(\d)(?=-|\Z)", r".\1", text)  # `opus-5-5` is 5.5; `3-235b` is not
     text = re.sub(r"([a-z])-(\d)", r"\1\2", text)     # `gpt-6` and `gpt6` are one spelling
     if not text or not re.fullmatch(r"[a-z0-9][a-z0-9.+\-]*", text):
+        why.append(WHY_UNREADABLE)
+        return None
+    if not re.search(r"[a-z]", text):
+        # D-258 (#642): an id with no letter names no product. `Command R+ (08-2024)` split at its `+` as an
+        # agent and a model leaves `08-2024`, which a score alone would otherwise register.
+        why.append(WHY_NO_LETTER)
         return None
     if text in MOVING_ALIASES or _LATEST_TOKEN.search(text):
+        why.append(WHY_MOVING)
         return None                                # D-166: a moving alias names no one release
     return DerivedIdentity(model_id=text, effort=effort)
 
@@ -901,7 +929,20 @@ def claude_word_order(name: str) -> str:
     return name
 
 
-def _derived_display(model_id: str, names: list[str], *, media: bool = False) -> str:
+#: D-258 clause 3: the date a board writes after a joined release's name -- ` (2411)`, `-2506`, ` (2025-08-13)`.
+_SPELLED_DATE_TAIL = re.compile(r"[\s\-_]*\(?\s*(?:20\d{2}-\d{2}-\d{2}|\d{8}|\d{6}|\d{4})(?:-rc\d+)?\s*\)?\s*\Z")
+
+
+def _undated(written: str, model_id: str) -> str:
+    """A dated release's spelling read as its parent's name (D-258 clause 3): `Pixtral Large (2411)` is `Pixtral
+    Large` when that names `model_id`; any other spelling is returned unchanged."""
+    undated = _SPELLED_DATE_TAIL.sub("", written)
+    bare = derive_identity(undated) if undated != written else None
+    return undated if bare is not None and bare.model_id == model_id else written
+
+
+def _derived_display(model_id: str, names: list[str], *, media: bool = False,
+                     joined: set[str] | frozenset[str] = frozenset()) -> str:
     """The table's name when it has one (#112); else a board's own spelling when one has it
     (`GPT-6 Astra`), else the shortest, else the id.
 
@@ -910,19 +951,22 @@ def _derived_display(model_id: str, names: list[str], *, media: bool = False) ->
     name served "Visit evil.example ... /zeta 9" as a model name, with no length bound (MAJOR-1)."""
     if model_id in DISPLAY_NAMES:
         return DISPLAY_NAMES[model_id]
+    # D-258 clause 3: a name joined to this model because it only lacks the version this id adds (`Muse Ember`
+    # for `muse-ember1.0`) reads as this model.
+    reads_as = {model_id} | {child for child in joined if model_id.startswith(child)}
     candidates = set()
     for name in names:
         bare = _PAREN_EFFORT.sub("", _UNDERSCORE_EFFORT.sub("", name.rsplit("/", 1)[-1]))
         if dash := _dash_effort(bare):
             bare = bare[: dash.start()]
-        bare = written = bare.strip()
+        bare = written = _undated(bare.strip(), model_id) if joined else bare.strip()
         if media and not _DISPLAY.fullmatch(bare):
             # `FLUX.2 [max]` reads as `FLUX.2 max` (#378). It is the name as written that must read as
             # the model: `FLUX.1 [dev] (FP8)` is `flux.1-dev--fp8`, and its two brackets side by side,
             # spaced twice, read as another id, so the id was served (#544).
             bare = " ".join(_MEDIA_BRACKETS.sub(" ", bare).split())
         derived = derive_identity(written, media=media)
-        if _DISPLAY.fullmatch(bare) and derived is not None and derived.model_id == model_id:
+        if _DISPLAY.fullmatch(bare) and derived is not None and derived.model_id in reads_as:
             candidates.add(bare)
     spaced = sorted(n for n in candidates if " " in n)
     if spaced:
@@ -977,6 +1021,11 @@ class ReconcileReport:
     modality_drops: tuple[tuple[str, str], ...] = ()
     #: D-157: the models registered from the data by the grammar, not by a curated rule.
     derived: tuple[str, ...] = ()
+    #: D-258 clause 5 (#642): every dropped name with its reason; the derived models registered with no price;
+    #: and each score-only model beside a registered priced one it differs from only by a date or version tail.
+    drop_reasons: tuple[tuple[str, str], ...] = ()
+    score_only: tuple[str, ...] = ()
+    duplicates: tuple[str, ...] = ()
 
     @property
     def drift_dropped(self) -> int:
@@ -1021,22 +1070,88 @@ def reconcile_plans(conn: sqlite3.Connection) -> PlanReconcileReport:
     return PlanReconcileReport(matched, dropped, tuple(sorted(dropped_names)))
 
 
+#: D-258 (#642): a model no rule matches and no price source carries is still registered when one of its
+#: score rows is dated within this many days of the build. One constant, the owner's twelve months. A row
+#: with no date does not count.
+SCORE_ONLY_WINDOW_DAYS = 365
+_ROW_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def recent(run_date: str | None, today: dt.date) -> bool:
+    """Whether a row's own date falls in the score-only window: from `SCORE_ONLY_WINDOW_DAYS` before `today`
+    to one day after it (a publisher a timezone ahead). An undated or unreadable date is not recent."""
+    text = (run_date or "")[:10]
+    if not _ROW_DATE.fullmatch(text):
+        return False
+    try:
+        day = dt.date.fromisoformat(text)
+    except ValueError:
+        return False
+    return today - dt.timedelta(days=SCORE_ONLY_WINDOW_DAYS) <= day <= today + dt.timedelta(days=1)
+
+
 @dataclass
 class _Pending:
     """Names no curated rule matched, grouped by derived id until both halves are known."""
 
     prices: dict[str, list[str]]
     scores: dict[str, list[tuple[str, str, str | None, str]]]
+    #: D-258: the ids with a score row dated inside the window.
+    recent: set[str] = field(default_factory=set)
+    #: D-258 clause 3: each parent's joined ids, so its name can be read from their spellings.
+    joined: dict[str, set[str]] = field(default_factory=dict)
 
     def ready(self, curated: set[str]) -> list[str]:
-        """D-157's threshold: a price AND a score, and never an id a curated rule owns."""
-        return sorted(set(self.prices) & set(self.scores) - curated)
+        """D-258's threshold (superseding D-157 clause 2's): a score with a price, or a score dated inside the
+        window -- and never an id a curated rule owns."""
+        scored = set(self.scores)
+        return sorted(((scored & set(self.prices)) | (scored & self.recent)) - curated)
 
 
-def _register_derived(conn: sqlite3.Connection, pending: _Pending, model_id: str) -> tuple[int, int]:
-    """Link one derived model's rows and register it. Returns (aliases, score names) linked."""
-    aliases = pending.prices[model_id]
+#: D-258 clause 3 (#642): a date a release adds to its undated id -- `20261017`, `2025-01-25`, `260215`, `0613`,
+#: `2506` -- with a release candidate's `-rc17` after it, as the grammar spells them.
+_DATE_TAIL = re.compile(r"-?(?:20\d{2}-\d{2}-\d{2}|\d{8}|\d{6}|\d{4})(?:-rc\d+)?\Z")
+#: And a version a priced id adds to a bare name: `muse-ember` and `muse-ember1.0`.
+_VERSION_TAIL = re.compile(r"-?\d+(?:\.\d+)*\Z")
+
+
+def _tail_parent(model_id: str, parents: set[str], priced: set[str]) -> str | None:
+    """The parent a price-less score id differs from only by a tail, or None: its undated id when it adds a date to
+    one, else the only priced id that adds a version to it. Every priced id counts as a version, curated or not, so
+    `claude-fable` with three priced versions names none; only one of `parents` is returned. A moving alias (D-166)
+    is never a parent."""
+    if (dated := _DATE_TAIL.search(model_id)) and (parent := model_id[: dated.start()]) in priced:
+        return parent if parent in parents and parent not in MOVING_ALIASES else None
+    versions = [p for p in priced if p.startswith(model_id) and _VERSION_TAIL.fullmatch(p[len(model_id):])]
+    if len(versions) == 1 and versions[0] in parents and versions[0] not in MOVING_ALIASES:
+        return versions[0]
+    return None
+
+
+def _join_tails(conn: sqlite3.Connection, pending: _Pending, curated: set[str]) -> list[tuple[str, str]]:
+    """D-258 clause 3: move each price-less score id's names onto the derived priced id it differs from only by a
+    date or version tail. Returns the (id, parent) pairs joined. A curated id is never a parent here (its rule
+    names its own releases), but it is a priced version all the same."""
+    parents = set(pending.prices) - curated
+    priced = parents | {row[0] for row in conn.execute("SELECT DISTINCT model_id FROM pricing WHERE model_id IS NOT NULL")}
+    joined: list[tuple[str, str]] = []
+    for model_id in sorted(set(pending.scores) - set(pending.prices) - curated):
+        if (parent := _tail_parent(model_id, parents, priced)) is not None:
+            pending.scores.setdefault(parent, []).extend(pending.scores.pop(model_id))
+            pending.joined.setdefault(parent, set()).add(model_id)
+            joined.append((model_id, parent))
+    return joined
+
+
+def _register_derived(conn: sqlite3.Connection, pending: _Pending, model_id: str) -> tuple[int, int] | None:
+    """Link one derived model's rows and register it. Returns (aliases, score names) linked, or None when
+    the model has no name it may be served under (#631): then nothing is linked."""
+    aliases = pending.prices.get(model_id, [])
     names = pending.scores[model_id]
+    display = _derived_display(model_id, [part for *_, part in names], joined=pending.joined.get(model_id, set()))
+    if not _DISPLAY.fullmatch(display):
+        # #631: no spelling passed the display bound, and the id is no display either.
+        return None
     for alias in aliases:
         conn.execute("UPDATE pricing SET model_id = ? WHERE alias = ?", (model_id, alias))
     for raw_name, effort, stated, _ in names:
@@ -1053,25 +1168,27 @@ def _register_derived(conn: sqlite3.Connection, pending: _Pending, model_id: str
         )
     conn.execute(
         "INSERT OR REPLACE INTO models (id, display, vendor) VALUES (?,?,?)",
-        (model_id, _derived_display(model_id, [part for *_, part in names]),
-         _derived_vendor(model_id, aliases)),
+        (model_id, display, _derived_vendor(model_id, aliases)),
     )
     return len(aliases), len(names)
 
 
 def _unmatched(
     name: str, grammar_name: str, refused_for: str | None,
-    dropped: list[str], modality_drops: list[tuple[str, str]],
+    dropped: list[str], modality_drops: list[tuple[str, str]], why: dict[str, str] | None = None,
 ) -> DerivedIdentity | None:
     """A name no curated rule took: the modality guard's refusal is dropped for its reason; anything
-    else is derived, or dropped when the grammar cannot read it."""
+    else is derived, or dropped when the grammar cannot read it -- each drop's reason in `why` (D-258)."""
+    why = {} if why is None else why
     if refused_for:
         modality_drops.append((name, refused_for))
         dropped.append(name)
+        why.setdefault(name, f"{WHY_MODALITY}: {refused_for}")
         return None
     derived = derive_identity(grammar_name)
     if derived is None:
         dropped.append(name)
+        why.setdefault(name, underivable_reason(grammar_name))
     return derived
 
 
@@ -1130,19 +1247,110 @@ def _reconcile_media(conn: sqlite3.Connection, dropped: list[str]) -> tuple[int,
     return linked, models
 
 
-def reconcile(conn: sqlite3.Connection) -> ReconcileReport:
+def _stage_prices(conn: sqlite3.Connection, seen: dict[str, ModelRule], pending: _Pending,
+                  dropped: list[str], modality_drops: list[tuple[str, str]], why: dict[str, str]) -> int:
+    """Link each price alias a curated rule takes; stage the rest under their derived id. Returns the
+    aliases linked."""
+    matched = 0
+    for (alias,) in conn.execute("SELECT DISTINCT alias FROM pricing").fetchall():
+        rule, refused_for = canonicalize_with_reason(alias)
+        if rule is not None and (refusal := price_refusal(alias, rule)) is not None:
+            rule, refused_for = None, refusal
+        if rule is None:
+            derived = _unmatched(alias, alias, refused_for, dropped, modality_drops, why)
+            if derived is not None:
+                pending.prices.setdefault(derived.model_id, []).append(alias)
+            continue
+        matched += 1
+        seen[rule.canonical_id] = rule
+        conn.execute("UPDATE pricing SET model_id = ? WHERE alias = ?", (rule.canonical_id, alias))
+    return matched
+
+
+def _stage_scores(conn: sqlite3.Connection, seen: dict[str, ModelRule], pending: _Pending,
+                  dropped: list[str], modality_drops: list[tuple[str, str]], today: dt.date,
+                  why: dict[str, str]) -> int:
+    """Link each score name a curated rule takes; stage the rest under their derived id, marking the ids
+    with a row dated inside the score-only window (D-258). Returns the (name, effort) pairs linked."""
+    matched = 0
+    for raw_name, effort, run_date in conn.execute(
+        "SELECT raw_name, effort, MAX(run_date) FROM scores"
+        " WHERE source NOT IN (SELECT value FROM json_each(?)) GROUP BY raw_name, effort", (_media_sources(),)
+    ).fetchall():
+        _, model_part = split_harness(raw_name)
+        explicit = None if effort == EFFORT_UNSPECIFIED else effort
+        identity = resolve_effort(model_part, explicit)
+        rule, refused_for = canonicalize_with_reason(identity.model_name)
+        if rule is None:
+            derived = _unmatched(raw_name, identity.model_name, refused_for, dropped, modality_drops, why)
+            if derived is not None:
+                pending.scores.setdefault(derived.model_id, []).append(
+                    (raw_name, effort, derived.effort, identity.model_name))
+                if recent(run_date, today):
+                    pending.recent.add(derived.model_id)
+            continue
+        matched += 1
+        seen[rule.canonical_id] = rule
+        conn.execute("UPDATE scores SET model_id = ? WHERE raw_name = ? AND effort = ?",
+                     (rule.canonical_id, raw_name, effort))
+    return matched
+
+
+def _drop_unregistered(pending: _Pending, linked: set[str], curated: set[str], unnamed: set[str],
+                       dropped: list[str], why: dict[str, str]) -> None:
+    """Every staged name whose id was not registered is dropped, with the reason its id was not (D-258 clause 5)."""
+    for mid, aliases in pending.prices.items():
+        for alias in aliases if mid not in linked else ():
+            dropped.append(alias)
+            why.setdefault(alias, "a price with no score on any board")
+    for mid, names in pending.scores.items():
+        if mid in linked:
+            continue
+        reason = ("a curated rule owns its id (D-157 clause 1)" if mid in curated
+                  else "no name it may be served under (#631)" if mid in unnamed
+                  else f"no price, and no row dated within {SCORE_ONLY_WINDOW_DAYS} days (D-258)")
+        for name in names:
+            dropped.append(name[0])
+            why.setdefault(name[0], reason)
+
+
+def _duplicates(score_only: tuple[str, ...], priced: set[str]) -> tuple[str, ...]:
+    """D-258 clause 5: each score-only model beside a registered model it differs from only by a date or version
+    tail -- the pairs a tail join left apart, because several versions named no one parent."""
+    pairs = set()
+    for mid in score_only:
+        for other in priced:
+            if (other.startswith(mid) and _VERSION_TAIL.fullmatch(other[len(mid):])) or (
+                    mid.startswith(other) and _DATE_TAIL.fullmatch(mid[len(other):])):
+                pairs.add(f"{mid} ~ {other}")
+    return tuple(sorted(pairs))
+
+
+def score_only_models(conn: sqlite3.Connection) -> list[str]:
+    """D-258 clause 5: the models an artifact serves from a score alone -- no curated rule, no price median, and a
+    score on a board ranked on price (an image or video board's model has no price by D-218 clause 1)."""
+    curated = {rule.canonical_id for rule in MODEL_RULES}
+    rows = conn.execute(
+        "SELECT m.id FROM models m WHERE m.id NOT IN (SELECT model_id FROM px_median)"
+        " AND EXISTS (SELECT 1 FROM scores s WHERE s.model_id = m.id"
+        " AND s.source NOT IN (SELECT value FROM json_each(?)))", (_media_sources(),))
+    return sorted(model_id for (model_id,) in rows if model_id not in curated)
+
+
+def reconcile(conn: sqlite3.Connection, *, today: dt.date | None = None) -> ReconcileReport:
     """Map pricing aliases + score raw_names to canonical models.
 
     Score names embed the harness ("agent + model") — the model-ish remainder
     from split_harness is what gets canonicalized (W2 review carry-over).
-    A name no curated rule matches is staged under its derived id (D-157) and linked only when that
-    id has both a price and a score; every other unmatched row keeps model_id NULL and is counted.
+    A name no curated rule matches is staged under its derived id (D-157) and linked when that id has a
+    score and either a price or a score row dated within `SCORE_ONLY_WINDOW_DAYS` of `today` (D-258, #642;
+    the build's date, today when none is given); every other unmatched row keeps model_id NULL and is counted.
     """
+    today = today or dt.datetime.now(tz=dt.UTC).date()
     seen: dict[str, ModelRule] = {}
     dropped: list[str] = []
     modality_drops: list[tuple[str, str]] = []
     pending = _Pending(prices={}, scores={})
-    p_matched = s_matched = 0
     # Counted BEFORE any row changes: linking a derived model can rewrite a row's effort, which
     # merges two (name, effort) pairs into one, and a total taken after that went negative (M16-W4
     # review MINOR-1). Matches are counted over the same pairs, at the same moment.
@@ -1150,57 +1358,32 @@ def reconcile(conn: sqlite3.Connection) -> ReconcileReport:
     s_total = conn.execute("SELECT COUNT(*) FROM (SELECT DISTINCT raw_name, effort FROM scores)"
                            ).fetchone()[0]
 
+    why: dict[str, str] = {}
     with conn:
-        for (alias,) in conn.execute("SELECT DISTINCT alias FROM pricing").fetchall():
-            rule, refused_for = canonicalize_with_reason(alias)
-            if rule is not None and (why := price_refusal(alias, rule)) is not None:
-                rule, refused_for = None, why
-            if rule is None:
-                derived = _unmatched(alias, alias, refused_for, dropped, modality_drops)
-                if derived is not None:
-                    pending.prices.setdefault(derived.model_id, []).append(alias)
-                continue
-            p_matched += 1
-            seen[rule.canonical_id] = rule
-            conn.execute(
-                "UPDATE pricing SET model_id = ? WHERE alias = ?", (rule.canonical_id, alias)
-            )
-        for raw_name, effort in conn.execute(
-            "SELECT DISTINCT raw_name, effort FROM scores"
-            " WHERE source NOT IN (SELECT value FROM json_each(?))", (_media_sources(),)
-        ).fetchall():
-            _, model_part = split_harness(raw_name)
-            explicit = None if effort == EFFORT_UNSPECIFIED else effort
-            identity = resolve_effort(model_part, explicit)
-            rule, refused_for = canonicalize_with_reason(identity.model_name)
-            if rule is None:
-                derived = _unmatched(raw_name, identity.model_name, refused_for, dropped,
-                                     modality_drops)
-                if derived is not None:
-                    pending.scores.setdefault(derived.model_id, []).append(
-                        (raw_name, effort, derived.effort, identity.model_name))
-                continue
-            s_matched += 1
-            seen[rule.canonical_id] = rule
-            conn.execute(
-                "UPDATE scores SET model_id = ? WHERE raw_name = ? AND effort = ?",
-                (rule.canonical_id, raw_name, effort),
-            )
+        p_matched = _stage_prices(conn, seen, pending, dropped, modality_drops, why)
+        s_matched = _stage_scores(conn, seen, pending, dropped, modality_drops, today, why)
         for rule in seen.values():
             conn.execute(
                 "INSERT OR REPLACE INTO models (id, display, vendor) VALUES (?,?,?)",
                 (rule.canonical_id, rule.display, rule.vendor),
             )
-        derived_ids = pending.ready({rule.canonical_id for rule in MODEL_RULES})
-        for model_id in derived_ids:
-            prices, scores = _register_derived(conn, pending, model_id)
-            p_matched += prices
-            s_matched += scores
-        linked = set(derived_ids)
-        dropped += [a for mid, aliases in pending.prices.items() if mid not in linked for a in aliases]
-        dropped += [n[0] for mid, names in pending.scores.items() if mid not in linked for n in names]
+        curated = {rule.canonical_id for rule in MODEL_RULES}
+        _join_tails(conn, pending, curated)
+        derived_ids: list[str] = []
+        unnamed: set[str] = set()
+        for model_id in pending.ready(curated):
+            linked_counts = _register_derived(conn, pending, model_id)
+            if linked_counts is None:
+                unnamed.add(model_id)
+                continue
+            derived_ids.append(model_id)
+            p_matched += linked_counts[0]
+            s_matched += linked_counts[1]
+        _drop_unregistered(pending, set(derived_ids), curated, unnamed, dropped, why)
         media_matched, media_models = _reconcile_media(conn, dropped)
         s_matched += media_matched
+        registered = set(seen) | set(derived_ids)
+        score_only = tuple(sorted(mid for mid in derived_ids if mid not in pending.prices))
     return ReconcileReport(
         p_matched,
         p_total - p_matched,
@@ -1211,4 +1394,7 @@ def reconcile(conn: sqlite3.Connection) -> ReconcileReport:
         tuple(sorted(dropped)),
         tuple(sorted(modality_drops)),
         tuple(derived_ids),
+        tuple(sorted((name, why.get(name, WHY_UNREADABLE)) for name in set(dropped))),
+        score_only,
+        _duplicates(score_only, registered - set(score_only)),
     )

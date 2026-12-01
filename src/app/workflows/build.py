@@ -121,6 +121,11 @@ class BuildReport:
     #: rows that nothing matched -- the curation that remains, made visible.
     derived: list[str] = field(default_factory=list)
     unmatched: list[str] = field(default_factory=list)
+    #: D-258 clause 5 (#642): EVERY dropped name with its reason (upstream text, bounded as `unmatched` is), the
+    #: models registered from a score alone, and the duplicates a tail join left apart.
+    dropped: list[list[str]] = field(default_factory=list)
+    score_only: list[str] = field(default_factory=list)
+    duplicates: list[str] = field(default_factory=list)
     #: M17-W3: how Epoch's accessibility names linked to models, and the models left without a
     #: value because their names disagree.
     access: dict[str, object] = field(default_factory=dict)
@@ -163,6 +168,9 @@ class BuildReport:
             "derived": self.derived,
             "unmatched": self.unmatched,
             "access": self.access,
+            "score_only": self.score_only,
+            "duplicates": self.duplicates,
+            "dropped": self.dropped,
         }
 
 
@@ -808,7 +816,8 @@ def build(
     )
 
     counted = _unconfirmed_suffix_rows(conn)
-    reconciled = reconcile(conn)
+    # D-258: the score-only window reads the build's own date, so a dry run of a kept state is reproducible.
+    reconciled = reconcile(conn, today=(now or dt.datetime.now(tz=dt.UTC)).date())
     report.sources = _discount_resolved_efforts(conn, report.sources, counted)
     run.reports[:] = _discount_resolved_efforts(conn, run.reports, counted)  # #103: one account
     if reconciled.models_registered < minimum_models:
@@ -828,6 +837,9 @@ def build(
     report.access = {"linked": linked.linked, "unlinked": linked.unlinked,
                      "conflicting": list(linked.conflicting)}
     report.unmatched = _most_unmatched(conn, {name for name, _ in reconciled.modality_drops})
+    report.dropped = [[name[:UNMATCHED_NAME_CHARS], reason] for name, reason in reconciled.drop_reasons]
+    report.score_only = list(reconciled.score_only)
+    report.duplicates = list(reconciled.duplicates)
     report.plans_reconciled = reconcile_plans(conn)
 
     # The stage whose absence M6 could not see: without it px_median is empty and every query

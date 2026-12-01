@@ -57,7 +57,7 @@ from app.workflows.categories import CATEGORIES
 from app.workflows.floors import board_rows, derived_floor
 from app.workflows.rank import build_price_medians, ranked_with_ids
 from app.workflows.recommend import BUDGETS, eligible_for, round_optional_score, round_score
-from app.workflows.registry import MODEL_RULES
+from app.workflows.registry import MODEL_RULES, recent
 from app.workflows.schema import open_readonly
 from app.workflows.serving_bounds import bounds_from_env, egress_problems
 from app.workflows.status_record import read_status
@@ -464,6 +464,46 @@ def respelled(
             if ranked is not None and name in ranked:
                 ranked[name] = frozenset(ids.get(model, model) for model in ranked[name])
     return dataclasses.replace(candidate, board=board, boards=boards, models=models, spellings=spellings)
+
+
+def relinked(candidate: ServingSummary, live: ServingSummary | None) -> ServingSummary:
+    """The candidate as the board guards judge it when rows the served board held unlinked now link (D-258, #642).
+
+    A row is named by its model where it links and by its spelling key where it does not (D-179, D-220), so a row
+    the registry newly links -- a model registered from its score alone, a dated release joined to its parent -- read
+    as one row lost under its key and one new under its model. On each board, a candidate model's rows beyond those
+    the served board linked to it read as the unlinked rows they were, one for one, where a raw name of that model
+    carries the key of a served unlinked row the candidate no longer holds unlinked. A row arriving new, a row of
+    another spelling, and a row losing its link are judged as before. The digest is the candidate's: what is
+    published is unchanged. A first artifact has nothing to be relinked from."""
+    if live is None:
+        return candidate
+    board, boards = dict(candidate.board), dict(candidate.boards)
+    for subject, rows_by, was_by in ((OWN_BOARD, board, live.board), (DECLARED_BOARD, boards, live.boards)):
+        for name in sorted(set(rows_by) & set(was_by)):
+            key = subject.format(name=name)
+            rows_by[name] = _relinked_rows(rows_by[name], was_by[name], candidate.spellings.get(key, {}))
+    return dataclasses.replace(candidate, board=board, boards=boards)
+
+
+def _relinked_rows(now: frozenset[BoardRow], was: frozenset[BoardRow], spellings: Spellings) -> frozenset[BoardRow]:
+    """One board's candidate rows, each newly linked row that was a served unlinked row of its spelling read as that
+    row (`relinked`)."""
+    unlinked_now = Counter(row.key for row in now if isinstance(row, UnlinkedRow))
+    free = Counter(row.key for row in was if isinstance(row, UnlinkedRow)) - unlinked_now
+    served_rows = Counter(row.model for row in was if isinstance(row, LinkedRow))
+    rows = set(now)
+    for model, names in sorted(spellings.items()):
+        copies = sorted((row.copy for row in now if isinstance(row, LinkedRow) and row.model == model), reverse=True)
+        extra = copies[: max(0, len(copies) - served_rows[model])]
+        for spelled in sorted({spelling_key(raw) for raw in names}):
+            # A raw name can hold several rows (one per effort), so a key relinks as many as were served unlinked.
+            while extra and free[spelled] > 0:
+                rows.discard(LinkedRow(model, extra.pop(0)))
+                rows.add(UnlinkedRow(spelled, unlinked_now[spelled]))
+                unlinked_now[spelled] += 1
+                free[spelled] -= 1
+    return frozenset(rows)
 
 
 def _respelled_ids(before: Spellings, after: Spellings, pairs: Mapping[str, str]) -> dict[str, str]:
@@ -1731,6 +1771,16 @@ def _read_build_list(path: Path | None, key: str) -> tuple[str, ...]:
     return tuple(str(item) for item in items) if isinstance(items, list) else ()
 
 
+def still_registered(conn: sqlite3.Connection, model_id: str, today: dt.date) -> bool:
+    """Whether the registry would still register a derived model from the rows left: a score with a price, or a
+    score row dated inside the score-only window (D-258, superseding D-157 clause 2's price AND score)."""
+    dates = [row[0] for row in conn.execute("SELECT run_date FROM scores WHERE model_id = ?", (model_id,))]
+    if not dates:
+        return False
+    priced = conn.execute("SELECT 1 FROM pricing WHERE model_id = ? LIMIT 1", (model_id,)).fetchone()
+    return priced is not None or any(recent(run_date, today) for run_date in dates)
+
+
 def _served_without(target: Path, sources: set[str]) -> ServingSummary:
     """What the live artifact would serve with `sources`' rows gone: the baseline on an expiry night.
 
@@ -1754,8 +1804,8 @@ def _served_without(target: Path, sources: set[str]) -> ServingSummary:
         # Every table a source's rows live in (#41: this was a third copy of the list, and missed
         # `access`); one the live artifact predates has nothing to drop.
         present = {row[0] for row in scratch.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
-        # The derived models the expired rows linked (the M19-W1 Tester's M5 and K1). D-157 registers
-        # a derived model only while it has a price and a score, so a build without the source leaves
+        # The derived models the expired rows linked (the M19-W1 Tester's M5 and K1). D-258 registers
+        # a derived model only while it has a score and a price or a recent row, so a build without the source leaves
         # unlinked each one it alone priced or scored. Kept linked here, their board rows read as lost
         # and new (D-179) and their accessibility values as lost (D-173 clause 3). Only these move:
         # every other link stays as the live artifact made it.
@@ -1769,10 +1819,9 @@ def _served_without(target: Path, sources: set[str]) -> ServingSummary:
         for table in (t for t in CARRY_TABLES if t in present):
             scratch.execute(
                 f"DELETE FROM {table} WHERE source IN ({marks})", tuple(sources))  # noqa: S608
+        today = dt.datetime.now(tz=dt.UTC).date()
         for model_id in sorted(touched):
-            priced = scratch.execute("SELECT 1 FROM pricing WHERE model_id = ? LIMIT 1", (model_id,)).fetchone()
-            scored = scratch.execute("SELECT 1 FROM scores WHERE model_id = ? LIMIT 1", (model_id,)).fetchone()
-            if priced and scored:
+            if still_registered(scratch, model_id, today):
                 continue
             for table in (t for t in CARRY_TABLES if t in present):
                 scratch.execute(f"UPDATE {table} SET model_id = NULL WHERE model_id = ?", (model_id,))  # noqa: S608
@@ -2052,6 +2101,8 @@ def _cycle(
         # submission board's arrival, computed. The digest stays.
         computed = arrivals(fresh, live, submission_surfaces())
         fresh = added(fresh, live, merged_additions(load_accepted_additions(), computed))
+        # D-258 (#642): a row the registry newly links is the row it was, not a row lost and a row new.
+        fresh = relinked(fresh, live)
         admitted = tuple(f"{raw} on {OWN_BOARD.format(name=name)}"
                          for name, names in sorted(computed.items()) for raw in sorted(names))
 
