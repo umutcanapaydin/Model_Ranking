@@ -11,10 +11,11 @@ This table is curated data — the project's core IP. Review at every closure.
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import re
 import sqlite3
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from app.workflows.schema import EFFORT_LEVELS, EFFORT_UNSPECIFIED
 
@@ -701,6 +702,10 @@ def _derive(name: str, *, media: bool) -> DerivedIdentity | None:
     text = re.sub(r"([a-z])-(\d)", r"\1\2", text)     # `gpt-6` and `gpt6` are one spelling
     if not text or not re.fullmatch(r"[a-z0-9][a-z0-9.+\-]*", text):
         return None
+    if not re.search(r"[a-z]", text):
+        # D-258 (#642): an id with no letter names no product. `Command R+ (08-2024)` split at its `+` as an
+        # agent and a model leaves `08-2024`, which a score alone would otherwise register.
+        return None
     if text in MOVING_ALIASES or _LATEST_TOKEN.search(text):
         return None                                # D-166: a moving alias names no one release
     return DerivedIdentity(model_id=text, effort=effort)
@@ -1021,22 +1026,51 @@ def reconcile_plans(conn: sqlite3.Connection) -> PlanReconcileReport:
     return PlanReconcileReport(matched, dropped, tuple(sorted(dropped_names)))
 
 
+#: D-258 (#642): a model no rule matches and no price source carries is still registered when one of its
+#: score rows is dated within this many days of the build. One constant, the owner's twelve months. A row
+#: with no date does not count.
+SCORE_ONLY_WINDOW_DAYS = 365
+_ROW_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def recent(run_date: str | None, today: dt.date) -> bool:
+    """Whether a row's own date falls in the score-only window: from `SCORE_ONLY_WINDOW_DAYS` before `today`
+    to one day after it (a publisher a timezone ahead). An undated or unreadable date is not recent."""
+    text = (run_date or "")[:10]
+    if not _ROW_DATE.fullmatch(text):
+        return False
+    try:
+        day = dt.date.fromisoformat(text)
+    except ValueError:
+        return False
+    return today - dt.timedelta(days=SCORE_ONLY_WINDOW_DAYS) <= day <= today + dt.timedelta(days=1)
+
+
 @dataclass
 class _Pending:
     """Names no curated rule matched, grouped by derived id until both halves are known."""
 
     prices: dict[str, list[str]]
     scores: dict[str, list[tuple[str, str, str | None, str]]]
+    #: D-258: the ids with a score row dated inside the window.
+    recent: set[str] = field(default_factory=set)
 
     def ready(self, curated: set[str]) -> list[str]:
-        """D-157's threshold: a price AND a score, and never an id a curated rule owns."""
-        return sorted(set(self.prices) & set(self.scores) - curated)
+        """D-258's threshold (superseding D-157 clause 2's): a score with a price, or a score dated inside the
+        window -- and never an id a curated rule owns."""
+        scored = set(self.scores)
+        return sorted(((scored & set(self.prices)) | (scored & self.recent)) - curated)
 
 
-def _register_derived(conn: sqlite3.Connection, pending: _Pending, model_id: str) -> tuple[int, int]:
-    """Link one derived model's rows and register it. Returns (aliases, score names) linked."""
-    aliases = pending.prices[model_id]
+def _register_derived(conn: sqlite3.Connection, pending: _Pending, model_id: str) -> tuple[int, int] | None:
+    """Link one derived model's rows and register it. Returns (aliases, score names) linked, or None when
+    the model has no name it may be served under (#631): then nothing is linked."""
+    aliases = pending.prices.get(model_id, [])
     names = pending.scores[model_id]
+    display = _derived_display(model_id, [part for *_, part in names])
+    if not _DISPLAY.fullmatch(display):
+        # #631: no spelling passed the display bound, and the id is no display either.
+        return None
     for alias in aliases:
         conn.execute("UPDATE pricing SET model_id = ? WHERE alias = ?", (model_id, alias))
     for raw_name, effort, stated, _ in names:
@@ -1053,8 +1087,7 @@ def _register_derived(conn: sqlite3.Connection, pending: _Pending, model_id: str
         )
     conn.execute(
         "INSERT OR REPLACE INTO models (id, display, vendor) VALUES (?,?,?)",
-        (model_id, _derived_display(model_id, [part for *_, part in names]),
-         _derived_vendor(model_id, aliases)),
+        (model_id, display, _derived_vendor(model_id, aliases)),
     )
     return len(aliases), len(names)
 
@@ -1130,19 +1163,68 @@ def _reconcile_media(conn: sqlite3.Connection, dropped: list[str]) -> tuple[int,
     return linked, models
 
 
-def reconcile(conn: sqlite3.Connection) -> ReconcileReport:
+def _stage_prices(conn: sqlite3.Connection, seen: dict[str, ModelRule], pending: _Pending,
+                  dropped: list[str], modality_drops: list[tuple[str, str]]) -> int:
+    """Link each price alias a curated rule takes; stage the rest under their derived id. Returns the
+    aliases linked."""
+    matched = 0
+    for (alias,) in conn.execute("SELECT DISTINCT alias FROM pricing").fetchall():
+        rule, refused_for = canonicalize_with_reason(alias)
+        if rule is not None and (why := price_refusal(alias, rule)) is not None:
+            rule, refused_for = None, why
+        if rule is None:
+            derived = _unmatched(alias, alias, refused_for, dropped, modality_drops)
+            if derived is not None:
+                pending.prices.setdefault(derived.model_id, []).append(alias)
+            continue
+        matched += 1
+        seen[rule.canonical_id] = rule
+        conn.execute("UPDATE pricing SET model_id = ? WHERE alias = ?", (rule.canonical_id, alias))
+    return matched
+
+
+def _stage_scores(conn: sqlite3.Connection, seen: dict[str, ModelRule], pending: _Pending,
+                  dropped: list[str], modality_drops: list[tuple[str, str]], today: dt.date) -> int:
+    """Link each score name a curated rule takes; stage the rest under their derived id, marking the ids
+    with a row dated inside the score-only window (D-258). Returns the (name, effort) pairs linked."""
+    matched = 0
+    for raw_name, effort, run_date in conn.execute(
+        "SELECT raw_name, effort, MAX(run_date) FROM scores"
+        " WHERE source NOT IN (SELECT value FROM json_each(?)) GROUP BY raw_name, effort", (_media_sources(),)
+    ).fetchall():
+        _, model_part = split_harness(raw_name)
+        explicit = None if effort == EFFORT_UNSPECIFIED else effort
+        identity = resolve_effort(model_part, explicit)
+        rule, refused_for = canonicalize_with_reason(identity.model_name)
+        if rule is None:
+            derived = _unmatched(raw_name, identity.model_name, refused_for, dropped, modality_drops)
+            if derived is not None:
+                pending.scores.setdefault(derived.model_id, []).append(
+                    (raw_name, effort, derived.effort, identity.model_name))
+                if recent(run_date, today):
+                    pending.recent.add(derived.model_id)
+            continue
+        matched += 1
+        seen[rule.canonical_id] = rule
+        conn.execute("UPDATE scores SET model_id = ? WHERE raw_name = ? AND effort = ?",
+                     (rule.canonical_id, raw_name, effort))
+    return matched
+
+
+def reconcile(conn: sqlite3.Connection, *, today: dt.date | None = None) -> ReconcileReport:
     """Map pricing aliases + score raw_names to canonical models.
 
     Score names embed the harness ("agent + model") — the model-ish remainder
     from split_harness is what gets canonicalized (W2 review carry-over).
-    A name no curated rule matches is staged under its derived id (D-157) and linked only when that
-    id has both a price and a score; every other unmatched row keeps model_id NULL and is counted.
+    A name no curated rule matches is staged under its derived id (D-157) and linked when that id has a
+    score and either a price or a score row dated within `SCORE_ONLY_WINDOW_DAYS` of `today` (D-258, #642;
+    the build's date, today when none is given); every other unmatched row keeps model_id NULL and is counted.
     """
+    today = today or dt.datetime.now(tz=dt.UTC).date()
     seen: dict[str, ModelRule] = {}
     dropped: list[str] = []
     modality_drops: list[tuple[str, str]] = []
     pending = _Pending(prices={}, scores={})
-    p_matched = s_matched = 0
     # Counted BEFORE any row changes: linking a derived model can rewrite a row's effort, which
     # merges two (name, effort) pairs into one, and a total taken after that went negative (M16-W4
     # review MINOR-1). Matches are counted over the same pairs, at the same moment.
@@ -1151,51 +1233,21 @@ def reconcile(conn: sqlite3.Connection) -> ReconcileReport:
                            ).fetchone()[0]
 
     with conn:
-        for (alias,) in conn.execute("SELECT DISTINCT alias FROM pricing").fetchall():
-            rule, refused_for = canonicalize_with_reason(alias)
-            if rule is not None and (why := price_refusal(alias, rule)) is not None:
-                rule, refused_for = None, why
-            if rule is None:
-                derived = _unmatched(alias, alias, refused_for, dropped, modality_drops)
-                if derived is not None:
-                    pending.prices.setdefault(derived.model_id, []).append(alias)
-                continue
-            p_matched += 1
-            seen[rule.canonical_id] = rule
-            conn.execute(
-                "UPDATE pricing SET model_id = ? WHERE alias = ?", (rule.canonical_id, alias)
-            )
-        for raw_name, effort in conn.execute(
-            "SELECT DISTINCT raw_name, effort FROM scores"
-            " WHERE source NOT IN (SELECT value FROM json_each(?))", (_media_sources(),)
-        ).fetchall():
-            _, model_part = split_harness(raw_name)
-            explicit = None if effort == EFFORT_UNSPECIFIED else effort
-            identity = resolve_effort(model_part, explicit)
-            rule, refused_for = canonicalize_with_reason(identity.model_name)
-            if rule is None:
-                derived = _unmatched(raw_name, identity.model_name, refused_for, dropped,
-                                     modality_drops)
-                if derived is not None:
-                    pending.scores.setdefault(derived.model_id, []).append(
-                        (raw_name, effort, derived.effort, identity.model_name))
-                continue
-            s_matched += 1
-            seen[rule.canonical_id] = rule
-            conn.execute(
-                "UPDATE scores SET model_id = ? WHERE raw_name = ? AND effort = ?",
-                (rule.canonical_id, raw_name, effort),
-            )
+        p_matched = _stage_prices(conn, seen, pending, dropped, modality_drops)
+        s_matched = _stage_scores(conn, seen, pending, dropped, modality_drops, today)
         for rule in seen.values():
             conn.execute(
                 "INSERT OR REPLACE INTO models (id, display, vendor) VALUES (?,?,?)",
                 (rule.canonical_id, rule.display, rule.vendor),
             )
-        derived_ids = pending.ready({rule.canonical_id for rule in MODEL_RULES})
-        for model_id in derived_ids:
-            prices, scores = _register_derived(conn, pending, model_id)
-            p_matched += prices
-            s_matched += scores
+        derived_ids = []
+        for model_id in pending.ready({rule.canonical_id for rule in MODEL_RULES}):
+            linked_counts = _register_derived(conn, pending, model_id)
+            if linked_counts is None:
+                continue
+            derived_ids.append(model_id)
+            p_matched += linked_counts[0]
+            s_matched += linked_counts[1]
         linked = set(derived_ids)
         dropped += [a for mid, aliases in pending.prices.items() if mid not in linked for a in aliases]
         dropped += [n[0] for mid, names in pending.scores.items() if mid not in linked for n in names]

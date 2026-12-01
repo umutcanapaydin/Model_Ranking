@@ -808,7 +808,8 @@ def build(
     )
 
     counted = _unconfirmed_suffix_rows(conn)
-    reconciled = reconcile(conn)
+    # D-258: the score-only window reads the build's own date, so a dry run of a kept state is reproducible.
+    reconciled = reconcile(conn, today=(now or dt.datetime.now(tz=dt.UTC)).date())
     report.sources = _discount_resolved_efforts(conn, report.sources, counted)
     run.reports[:] = _discount_resolved_efforts(conn, run.reports, counted)  # #103: one account
     if reconciled.models_registered < minimum_models:

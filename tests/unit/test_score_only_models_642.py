@@ -142,3 +142,12 @@ def test_the_fixture_model_is_unknown_to_every_rule_and_price() -> None:
 
     assert canonicalize("zeta-9-nova") is None
     assert all("zeta" not in name for name in json.loads(PRICES))
+
+
+def test_an_id_with_no_letter_is_no_model() -> None:
+    """`Command R+ (08-2024)` splits at its `+` as an agent and a model; the remainder `08-2024` names no
+    product, so a recent score alone must not register it."""
+    assert derive_identity("08-2024") is None
+    conn = _conn([("Command R+ (08-2024)", TODAY.isoformat())])
+    reconcile(conn, today=TODAY)
+    assert _registered(conn) == set()

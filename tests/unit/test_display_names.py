@@ -140,13 +140,24 @@ def test_every_model_the_artifact_serves_is_named_by_this_code_as_a_product() ->
         conn.execute("DELETE FROM models")
         registry.reconcile(conn)
         served = conn.execute("SELECT id, display FROM models").fetchall()
+        # D-258 (#642): a model no rule names and no price source carries is served under a board's own
+        # spelling, lower case or not -- the owner's ruling: "shown under the name its source gives".
+        priced = {row[0] for row in conn.execute("SELECT DISTINCT model_id FROM pricing WHERE model_id IS NOT NULL")}
+        board_spelled: set[tuple[str, str]] = set()
+        for model_id, raw_name in conn.execute("SELECT DISTINCT model_id, raw_name FROM scores WHERE model_id IS NOT NULL"):
+            written = registry.resolve_effort(registry.split_harness(raw_name)[1]).model_name.rsplit("/", 1)[-1]
+            # An effort the name carries is no part of it, as `_derived_display` reads it (`_xhigh`, `(high)`).
+            written = registry._PAREN_EFFORT.sub("", registry._UNDERSCORE_EFFORT.sub("", written))
+            board_spelled.add((model_id, written.strip()))
     finally:
         source.close()
         conn.close()
     assert len(served) > 100, "the artifact named almost nothing: the check would prove nothing"
     raw_ids, lower_case, misordered = [], [], []
     for model_id, name in served:
-        if name == model_id and model_id not in SPELLED_AS_THEIR_ID:
+        if model_id not in priced and model_id not in registry.DISPLAY_NAMES and (model_id, name) in board_spelled:
+            pass  # D-258 clause 2: a score-only model's name is its board's
+        elif name == model_id and model_id not in SPELLED_AS_THEIR_ID:
             raw_ids.append(model_id)
         elif name == name.lower() and model_id not in SPELLED_AS_THEIR_ID | set(registry.DISPLAY_NAMES):
             # #112's remainder: the id with its dashes back is no name. A table name is ruled with its

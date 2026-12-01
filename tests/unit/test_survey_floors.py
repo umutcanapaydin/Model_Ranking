@@ -121,7 +121,7 @@ def test_the_floors_mode_reads_the_artifact_and_needs_no_network(
 def test_the_slice_survey_counts_rows_and_the_models_the_engine_can_rank(tmp_path: Path) -> None:
     """`--slices` writes every declared slice into a COPY of the artifact, reconciles, and reports per
     board: rows, the floor, and the ranked population (reconciled and priced). The served file is
-    never written, and a slice adds no model its `overall` board lacks."""
+    never written. A slice name its `overall` board lacks adds a model only from its score (D-258)."""
     from app.clients.arena_slices import ArenaSlice
     from app.clients.fakes import fake_slice_client, slice_parquet
     from app.workflows.build import build
@@ -148,7 +148,9 @@ def test_the_slice_survey_counts_rows_and_the_models_the_engine_can_rank(tmp_pat
     assert by_board["arena_text_multi_turn"]["floor"] == 2
     assert by_board["arena_text_multi_turn"]["ranked_population"] == 2
     assert by_board["arena_vision_ocr"]["ranked_population"] == 1
-    assert survey["models_after"] == survey["models_before"]
+    # D-258 (#642): `unknown-x`, dated inside the score-only window, registers from its score alone; the ranked
+    # population (reconciled and priced) above is unchanged by it.
+    assert survey["models_after"] == survey["models_before"] + 1
     assert survey["bytes_after"] >= survey["bytes_before"] > 0  # four rows may fit free pages
     assert artifact.read_bytes() == before, "the survey wrote to the served artifact"
 
