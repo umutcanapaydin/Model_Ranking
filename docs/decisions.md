@@ -7258,8 +7258,12 @@ amendments stand.
    1's field), never in `models` with a null price. Budget picks still skip it.
 5. **Disclosure.** The build report names every dropped name with its reason, the score-only models, and the
    duplicates left. `/health` counts the score-only models.
-6. **The first night.** The first night's growth is accepted by the owner after a dry run on the 2026-11-30 state,
-   as a D-251 addition citing this ADR.
+6. **A row that gains its link is the row it was.** The board guards name a linked row by its model and an unlinked
+   one by its spelling key (D-179, D-220). A row D-258 newly links read as one row lost and one row new; on the
+   2026-11-30 state that refused 26 Arena boards at about 37% lost. `refresh.relinked` reads a candidate's newly
+   linked row as the served unlinked row of the same key, one for one. A row arriving new, a row of another
+   spelling, and a row losing its link are judged as before. The owner accepts the first night on the dry run's
+   report (#643), with no D-251 addition, since no guard refuses it.
 7. **iOS 1.1.0.** If build 9 renders such a row wrongly, the server withholds those rows from 1.1.0 until 1.2.
 
 **Rationale:** On 2026-11-30, 485 score names (435 models) matched no rule and found no price under their spelling.
@@ -7268,9 +7272,10 @@ were on Arena and Epoch from 2026-11-25 and in no list. Golden Rule 3 (D-210) as
 every question. A list missing the newest models is not that, and a curated rule per model is the hand work D-157
 set out to end.
 
-**Mitigation if violated:** A junk spelling with a recent row becomes a model. The grammar (D-157's closed
-decoration list), the display bound (64 characters, closed alphabet) and the growth guards (D-132, `MAX_SURFACE_GAIN`)
-still apply to every night. The build report names every score-only model.
+**Mitigation if violated:** A junk spelling with a recent row becomes a model; on the dry run, an agent
+(`Amazon-Web-Search-Agent`) and a run configuration (`claude-fable-5-2-fallback`) did. The grammar (D-157's closed
+decoration list), the display bound (64 characters, closed alphabet) and the growth guards (D-132,
+`MAX_SURFACE_GAIN`) still apply to every row that arrives new. The build report names every score-only model.
 
 **Revisit when:** a score-only registration is found serving a model that does not exist, or two releases are
 merged by a tail join.

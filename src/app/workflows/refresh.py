@@ -466,6 +466,46 @@ def respelled(
     return dataclasses.replace(candidate, board=board, boards=boards, models=models, spellings=spellings)
 
 
+def relinked(candidate: ServingSummary, live: ServingSummary | None) -> ServingSummary:
+    """The candidate as the board guards judge it when rows the served board held unlinked now link (D-258, #642).
+
+    A row is named by its model where it links and by its spelling key where it does not (D-179, D-220), so a row
+    the registry newly links -- a model registered from its score alone, a dated release joined to its parent -- read
+    as one row lost under its key and one new under its model. On each board, a candidate model's rows beyond those
+    the served board linked to it read as the unlinked rows they were, one for one, where a raw name of that model
+    carries the key of a served unlinked row the candidate no longer holds unlinked. A row arriving new, a row of
+    another spelling, and a row losing its link are judged as before. The digest is the candidate's: what is
+    published is unchanged. A first artifact has nothing to be relinked from."""
+    if live is None:
+        return candidate
+    board, boards = dict(candidate.board), dict(candidate.boards)
+    for subject, rows_by, was_by in ((OWN_BOARD, board, live.board), (DECLARED_BOARD, boards, live.boards)):
+        for name in sorted(set(rows_by) & set(was_by)):
+            key = subject.format(name=name)
+            rows_by[name] = _relinked_rows(rows_by[name], was_by[name], candidate.spellings.get(key, {}))
+    return dataclasses.replace(candidate, board=board, boards=boards)
+
+
+def _relinked_rows(now: frozenset[BoardRow], was: frozenset[BoardRow], spellings: Spellings) -> frozenset[BoardRow]:
+    """One board's candidate rows, each newly linked row that was a served unlinked row of its spelling read as that
+    row (`relinked`)."""
+    unlinked_now = Counter(row.key for row in now if isinstance(row, UnlinkedRow))
+    free = Counter(row.key for row in was if isinstance(row, UnlinkedRow)) - unlinked_now
+    served_rows = Counter(row.model for row in was if isinstance(row, LinkedRow))
+    rows = set(now)
+    for model, names in sorted(spellings.items()):
+        copies = sorted((row.copy for row in now if isinstance(row, LinkedRow) and row.model == model), reverse=True)
+        extra = copies[: max(0, len(copies) - served_rows[model])]
+        for spelled in sorted({spelling_key(raw) for raw in names}):
+            # A raw name can hold several rows (one per effort), so a key relinks as many as were served unlinked.
+            while extra and free[spelled] > 0:
+                rows.discard(LinkedRow(model, extra.pop(0)))
+                rows.add(UnlinkedRow(spelled, unlinked_now[spelled]))
+                unlinked_now[spelled] += 1
+                free[spelled] -= 1
+    return frozenset(rows)
+
+
 def _respelled_ids(before: Spellings, after: Spellings, pairs: Mapping[str, str]) -> dict[str, str]:
     """The candidate's model -> the served one, for each pair that is a re-spelling on this board.
 
@@ -2061,6 +2101,8 @@ def _cycle(
         # submission board's arrival, computed. The digest stays.
         computed = arrivals(fresh, live, submission_surfaces())
         fresh = added(fresh, live, merged_additions(load_accepted_additions(), computed))
+        # D-258 (#642): a row the registry newly links is the row it was, not a row lost and a row new.
+        fresh = relinked(fresh, live)
         admitted = tuple(f"{raw} on {OWN_BOARD.format(name=name)}"
                          for name, names in sorted(computed.items()) for raw in sorted(names))
 
