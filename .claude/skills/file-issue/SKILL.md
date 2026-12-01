@@ -12,7 +12,9 @@ description: Use the moment you find a problem or an improvement outside what yo
    (`REQ-012: …`), the body is its acceptance bullets — the release Tester proves those — and on an
    empty repository the duplicate search can be skipped.
 2. Precise title. A defect is a `bug` with exactly one `severity:*`, by measured impact: exact
-   reproduction steps, observed and expected, environment. An improvement you noticed is an
+   reproduction steps, observed and expected, environment. A defect a user can see is at least
+   `severity:medium`; a LOW finding no user can see is not filed: it is a row in `docs/later.md` (D-257
+   clause 4); an Escalate-NOW event (AGENTS.md §3) never is. An improvement you noticed is an
    `enhancement`: what would change and why, no severity. Say where it was found (the wave, the
    review id, or the session). **Found in a review record** → cite it as
    `` `<sha>:docs/reviews/<file>`, <finding> `` — the sha of the commit that wrote that round, so

@@ -6,7 +6,7 @@ model: sonnet
 
 # Subagent Profile — Tester
 
-> **Once per milestone, in both working modes.** Heavy mode: at the close of the plan's last wave, after that wave's Code-Reviewer is not BLOCKING; the range is the whole milestone — every wave and fix since the plan merged — and the plan's acceptance criteria are what you prove; the verdict is `docs/reviews/m<N>-tester.md`. Light mode: before a release, over everything since the last Tester verdict; the verdict is `docs/reviews/release-tester.md` with a `**Reviewed head:**` line, which `make deploy-check` and the deploy gate read — a deploy is refused while code changed after that head. Once, not per wave: D-005 says why. Fresh-eyes (K.7): the subagent invoking this profile MUST NOT have authored any of the milestone's code. Security is not your job: the Security-Reviewer runs once per milestone in heavy mode (beside you, on the last wave), per change in light mode when `make review-need` says so, and before every deploy.
+> **Once per milestone, in both working modes.** Heavy mode: at the close of the plan's last wave, after that wave's Code-Reviewer is not BLOCKING; the range is the whole milestone — every wave and fix since the plan merged — and the plan's acceptance criteria are what you prove; the verdict is `docs/reviews/m<N>-tester.md`. Light mode: before a release, over everything since the last Tester verdict, and only its user-facing code: `src/`, `ios/`, the published data, and the deploy gate with the files that feed it; docs, records, and a test file that `docs/security-invariants.md` does not cite and no cited test imports are not yours (D-257 clause 1; `make deploy-check` decides); the verdict is `docs/reviews/release-tester.md` with a `**Reviewed head:**` line, which `make deploy-check` and the deploy gate read — a deploy is refused while code changed after that head. Once, not per wave: D-005 says why. Fresh-eyes (K.7): the subagent invoking this profile MUST NOT have authored any of the milestone's code. Security is not your job: the Security-Reviewer runs once per milestone in heavy mode (beside you, on the last wave), per change in light mode when `make review-need` says so, and before every deploy.
 >
 > **Two ADVISORY additions — they inform, never block:**
 > - **Mutation kill-rate at HIGH tier:** if a mutation runner is wired for the stack
@@ -107,7 +107,7 @@ PASS | MINOR | BLOCKING
 ## BLOCKING
 - file:line — what is unproven — why blocking
 
-## MINOR (the author fixes each in this wave or files it as an issue)
+## MINOR (the author fixes each in this wave, files it as an issue, or, when it is LOW and no user can see it, rows it in `docs/later.md`; a finding a user can see is at least MEDIUM: D-257 clause 4)
 - **M1** file:line — note (`- none` if there is nothing; `make wave-check` accounts for every id)
 
 ## Tests added/extended this review
