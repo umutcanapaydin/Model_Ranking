@@ -71,7 +71,9 @@ def test_positions_follow_each_models_best_row_and_ties_share_one() -> None:
     conn = _conn()
     _chess(conn)
     board = _board(_payload(conn), "epoch_chess")
-    assert [(s["model"], s["position"]) for s in board["standings"]] == [("a", 1), ("b", 2), ("c", 2), ("d", 4)]
+    # D-258 clause 4 (#642): the unpriced model stands too; the unlinked name never does.
+    assert [(s["model"], s["position"]) for s in board["standings"]] == [
+        ("unpriced", 1), ("a", 2), ("b", 3), ("c", 3), ("d", 5)]
 
 
 def test_each_standing_carries_the_effort_of_its_own_evidence() -> None:
@@ -82,7 +84,7 @@ def test_each_standing_carries_the_effort_of_its_own_evidence() -> None:
     board = _board(_payload(conn), "epoch_chess")
     assert board["ranking_effort"] is None
     assert {s["model"]: s["effort"] for s in board["standings"]} == {
-        "a": "max", "b": "unspecified", "c": "unspecified", "d": "unspecified"}
+        "a": "max", "b": "unspecified", "c": "unspecified", "d": "unspecified", "unpriced": "unspecified"}
 
 
 def test_a_board_a_surface_ranks_at_one_effort_stands_at_that_effort() -> None:
@@ -107,16 +109,20 @@ def test_a_source_holding_two_boards_is_refused() -> None:
         _payload(conn)
 
 
-def test_only_rankable_models_stand_and_a_board_with_none_is_absent() -> None:
-    """Reconciled AND priced, as on every surface (REQ-EVI-002): an unpriced model and an unlinked
-    name never stand, and a board none of whose models can be ranked is not published."""
+def test_a_reconciled_model_stands_priced_or_not_and_an_unlinked_name_never_does() -> None:
+    """D-258 clause 4 (#642), superseding this test's REQ-EVI-002 reading for boards: a model with no price stands
+    on a priced board, listed apart in `unpriced_models`, never in `models`; an unlinked name never stands, and a
+    board with no reconciled model is not published. A budget pick still ranks REQ-EVI-002's population."""
     conn = _conn()
     _chess(conn)
     _score(conn, "epoch_mystery", "Mystery game puzzles", "% correct", "u", "unpriced", 50.0)
+    _score(conn, "epoch_aime", "AIME", "% correct", "nobody", None, 50.0)
     payload = _payload(conn)
-    assert {b["id"] for b in payload["boards"]} == {"epoch_chess"}
-    assert "unpriced" not in {s["model"] for s in _board(payload, "epoch_chess")["standings"]}
+    assert {b["id"] for b in payload["boards"]} == {"epoch_chess", "epoch_mystery"}
+    assert "unpriced" in {s["model"] for s in _board(payload, "epoch_chess")["standings"]}
+    assert "nobody" not in {s["model"] for s in _board(payload, "epoch_chess")["standings"]}
     assert "unpriced" not in {m["id"] for m in payload["models"]}
+    assert "unpriced" in {m["id"] for m in payload["unpriced_models"]}
 
 
 def test_the_payload_carries_no_score_at_all() -> None:
