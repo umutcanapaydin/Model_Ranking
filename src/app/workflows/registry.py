@@ -906,7 +906,20 @@ def claude_word_order(name: str) -> str:
     return name
 
 
-def _derived_display(model_id: str, names: list[str], *, media: bool = False) -> str:
+#: D-258 clause 3: the date a board writes after a joined release's name -- ` (2411)`, `-2506`, ` (2025-08-13)`.
+_SPELLED_DATE_TAIL = re.compile(r"[\s\-_]*\(?\s*(?:20\d{2}-\d{2}-\d{2}|\d{8}|\d{6}|\d{4})(?:-rc\d+)?\s*\)?\s*\Z")
+
+
+def _undated(written: str, model_id: str) -> str:
+    """A dated release's spelling read as its parent's name (D-258 clause 3): `Pixtral Large (2411)` is `Pixtral
+    Large` when that names `model_id`; any other spelling is returned unchanged."""
+    undated = _SPELLED_DATE_TAIL.sub("", written)
+    bare = derive_identity(undated) if undated != written else None
+    return undated if bare is not None and bare.model_id == model_id else written
+
+
+def _derived_display(model_id: str, names: list[str], *, media: bool = False,
+                     joined: set[str] | frozenset[str] = frozenset()) -> str:
     """The table's name when it has one (#112); else a board's own spelling when one has it
     (`GPT-6 Astra`), else the shortest, else the id.
 
@@ -915,19 +928,22 @@ def _derived_display(model_id: str, names: list[str], *, media: bool = False) ->
     name served "Visit evil.example ... /zeta 9" as a model name, with no length bound (MAJOR-1)."""
     if model_id in DISPLAY_NAMES:
         return DISPLAY_NAMES[model_id]
+    # D-258 clause 3: a name joined to this model because it only lacks the version this id adds (`Muse Ember`
+    # for `muse-ember1.0`) reads as this model.
+    reads_as = {model_id} | {child for child in joined if model_id.startswith(child)}
     candidates = set()
     for name in names:
         bare = _PAREN_EFFORT.sub("", _UNDERSCORE_EFFORT.sub("", name.rsplit("/", 1)[-1]))
         if dash := _dash_effort(bare):
             bare = bare[: dash.start()]
-        bare = written = bare.strip()
+        bare = written = _undated(bare.strip(), model_id) if joined else bare.strip()
         if media and not _DISPLAY.fullmatch(bare):
             # `FLUX.2 [max]` reads as `FLUX.2 max` (#378). It is the name as written that must read as
             # the model: `FLUX.1 [dev] (FP8)` is `flux.1-dev--fp8`, and its two brackets side by side,
             # spaced twice, read as another id, so the id was served (#544).
             bare = " ".join(_MEDIA_BRACKETS.sub(" ", bare).split())
         derived = derive_identity(written, media=media)
-        if _DISPLAY.fullmatch(bare) and derived is not None and derived.model_id == model_id:
+        if _DISPLAY.fullmatch(bare) and derived is not None and derived.model_id in reads_as:
             candidates.add(bare)
     spaced = sorted(n for n in candidates if " " in n)
     if spaced:
@@ -1054,6 +1070,8 @@ class _Pending:
     scores: dict[str, list[tuple[str, str, str | None, str]]]
     #: D-258: the ids with a score row dated inside the window.
     recent: set[str] = field(default_factory=set)
+    #: D-258 clause 3: each parent's joined ids, so its name can be read from their spellings.
+    joined: dict[str, set[str]] = field(default_factory=dict)
 
     def ready(self, curated: set[str]) -> list[str]:
         """D-258's threshold (superseding D-157 clause 2's): a score with a price, or a score dated inside the
@@ -1062,12 +1080,47 @@ class _Pending:
         return sorted(((scored & set(self.prices)) | (scored & self.recent)) - curated)
 
 
+#: D-258 clause 3 (#642): a date a release adds to its undated id -- `20261017`, `2025-01-25`, `260215`, `0613`,
+#: `2506` -- with a release candidate's `-rc17` after it, as the grammar spells them.
+_DATE_TAIL = re.compile(r"-?(?:20\d{2}-\d{2}-\d{2}|\d{8}|\d{6}|\d{4})(?:-rc\d+)?\Z")
+#: And a version a priced id adds to a bare name: `muse-ember` and `muse-ember1.0`.
+_VERSION_TAIL = re.compile(r"-?\d+(?:\.\d+)*\Z")
+
+
+def _tail_parent(model_id: str, parents: set[str], priced: set[str]) -> str | None:
+    """The parent a price-less score id differs from only by a tail, or None: its undated id when it adds a date to
+    one, else the only priced id that adds a version to it. Every priced id counts as a version, curated or not, so
+    `claude-fable` with three priced versions names none; only one of `parents` is returned. A moving alias (D-166)
+    is never a parent."""
+    if (dated := _DATE_TAIL.search(model_id)) and (parent := model_id[: dated.start()]) in priced:
+        return parent if parent in parents and parent not in MOVING_ALIASES else None
+    versions = [p for p in priced if p.startswith(model_id) and _VERSION_TAIL.fullmatch(p[len(model_id):])]
+    if len(versions) == 1 and versions[0] in parents and versions[0] not in MOVING_ALIASES:
+        return versions[0]
+    return None
+
+
+def _join_tails(conn: sqlite3.Connection, pending: _Pending, curated: set[str]) -> list[tuple[str, str]]:
+    """D-258 clause 3: move each price-less score id's names onto the derived priced id it differs from only by a
+    date or version tail. Returns the (id, parent) pairs joined. A curated id is never a parent here (its rule
+    names its own releases), but it is a priced version all the same."""
+    parents = set(pending.prices) - curated
+    priced = parents | {row[0] for row in conn.execute("SELECT DISTINCT model_id FROM pricing WHERE model_id IS NOT NULL")}
+    joined: list[tuple[str, str]] = []
+    for model_id in sorted(set(pending.scores) - set(pending.prices) - curated):
+        if (parent := _tail_parent(model_id, parents, priced)) is not None:
+            pending.scores.setdefault(parent, []).extend(pending.scores.pop(model_id))
+            pending.joined.setdefault(parent, set()).add(model_id)
+            joined.append((model_id, parent))
+    return joined
+
+
 def _register_derived(conn: sqlite3.Connection, pending: _Pending, model_id: str) -> tuple[int, int] | None:
     """Link one derived model's rows and register it. Returns (aliases, score names) linked, or None when
     the model has no name it may be served under (#631): then nothing is linked."""
     aliases = pending.prices.get(model_id, [])
     names = pending.scores[model_id]
-    display = _derived_display(model_id, [part for *_, part in names])
+    display = _derived_display(model_id, [part for *_, part in names], joined=pending.joined.get(model_id, set()))
     if not _DISPLAY.fullmatch(display):
         # #631: no spelling passed the display bound, and the id is no display either.
         return None
@@ -1240,8 +1293,10 @@ def reconcile(conn: sqlite3.Connection, *, today: dt.date | None = None) -> Reco
                 "INSERT OR REPLACE INTO models (id, display, vendor) VALUES (?,?,?)",
                 (rule.canonical_id, rule.display, rule.vendor),
             )
+        curated = {rule.canonical_id for rule in MODEL_RULES}
+        _join_tails(conn, pending, curated)
         derived_ids = []
-        for model_id in pending.ready({rule.canonical_id for rule in MODEL_RULES}):
+        for model_id in pending.ready(curated):
             linked_counts = _register_derived(conn, pending, model_id)
             if linked_counts is None:
                 continue

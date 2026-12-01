@@ -103,3 +103,23 @@ def test_an_old_dated_release_joins_too() -> None:
                  "'epoch_x', 'u', 'z')")
     reconcile(conn, today=TODAY)
     assert _model_of(conn, "gpt-4-0314") == _id("gpt-4")
+
+
+def test_a_curated_priced_version_counts_against_a_join() -> None:
+    """`claude-fable` has three priced versions, two of them curated: it names no one parent, so it joins none
+    (a first cut counted only the derived `claude-fable5.2` and joined it there)."""
+    conn = _conn(["anthropic/claude-fable-5", "anthropic/claude-fable-5.1", "anthropic/claude-fable-5-2"],
+                 ["Claude Fable"])
+    reconcile(conn, today=TODAY)
+    assert _model_of(conn, "Claude Fable") not in {_id("claude-fable-5-2"), "claude-fable-5", "claude-fable-5.1"}
+
+
+@pytest.mark.parametrize(("score", "price", "name"), [
+    ("Pixtral Large (2411)", "mistral/pixtral-large", "Pixtral Large"),
+    ("Qwen-Max (0919)", "dashscope/qwen-max", "Qwen-Max"),
+    ("Muse Ember (Max)", "meta/muse-ember-1.0", "Muse Ember 1.0"),  # the table's name wins (#624)
+])
+def test_a_joined_model_is_named_by_its_boards_spelling_without_the_date(score: str, price: str, name: str) -> None:
+    conn = _conn([price], [score])
+    reconcile(conn, today=TODAY)
+    assert conn.execute("SELECT display FROM models").fetchone() == (name,)
