@@ -72,7 +72,8 @@ field projects; one left a planted fault live in the product.
    gate (a test is, unless the brief names its `Security-invariant tests:` and it is not one of them), send
    them to the same Security-Reviewer (SendMessage) for a delta read; it moves its
    `**Reviewed head:**` to the final head, so its verdict is current at the release.
-6. **Every finding the wave does not fix leaves it as an issue.** Go through each id in the
+6. **Every finding the wave does not fix leaves it as an issue**, or as a `docs/later.md` row answered
+   `later` when it is LOW and no user can see it (D-257 clause 4). Go through each id in the
    verdicts' MINOR, K.9 and queued-risk sections (`**M1**`, `**K1**`, `**R1**`):
    - fix it now on this branch → its disposition is `fixed <sha>`; nothing is filed;
    - otherwise `/file-issue` it — a defect as `bug` with one `severity:*`, an improvement as
@@ -80,6 +81,8 @@ field projects; one left a planted fault live in the product.
      each issue a pointer that never moves: `` `<sha>:docs/reviews/<file>`, <finding> ``, the sha
      of the commit that wrote that round (`git log -1 --format=%h -- docs/reviews/<file>`) — the
      next round renames the file, and a bare path then shows another round's findings (#252);
+   - LOW and no user can see it → a row in `docs/later.md` keyed `<verdict file> <id>`, its reason starting
+     `LOW` → its disposition is `later` (never for a BLOCKING one);
    - the reviewer is wrong → `refused — <why>`, in a sentence.
    A BLOCKING finding fixed before the wave closes is not filed: an issue for code that never
    merged is noise. Then `/triage-issue` each issue this wave filed.

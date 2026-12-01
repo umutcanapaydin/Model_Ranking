@@ -125,7 +125,8 @@ computes for the branch — its last line is in the PR body; recompute it and co
 - `enhancement/*` (light) — `docs/reviews/enhancement-<slug>-security.md` when the branch needs security; no Code-Reviewer, no
   Tester per enhancement — the milestone Tester runs once before the next release (§B.0).
 - both: `make findings-check closing-keywords` (in a run, `RANGE=` as below): each verdict
-  PASS or MINOR and independent, each finding id a row of the body's findings table (`/fix-issue` step 6).
+  PASS or MINOR and independent, each finding id a row of the body's findings table (`/fix-issue` step 6);
+  a `later` answer needs its LOW row in `docs/later.md` (D-257 clause 4).
 - `plan/*` — no code, so no review is owed. The owner's merge is the plan's approval.
 - `release/*` — the release verdicts it carries are the review; nothing else is owed. The owner's merge
   is the release's signature.
@@ -151,7 +152,8 @@ same control bypassed three times is a review of the control.
 
 ## 7 · Done Evidence
 
-`AGENTS.md` §7. **No claim without an artefact behind it** — no PASS, badge or "verified" unless a
+`AGENTS.md` §7: at most ten lines, namely what changed, what is red (every red check, required or not), and what is expected from the owner
+(D-257 clause 6). **No claim without an artefact behind it** — no PASS, badge or "verified" unless a
 named, re-runnable command produces it.
 
 ## 8 · The PR itself

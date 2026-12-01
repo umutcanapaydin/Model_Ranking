@@ -49,10 +49,12 @@ description: Use to work one triaged issue whose verdict is `fix-issue` or `work
    each round changed on the issue, and hand it back to `/triage-issue` — the verdict is
    `work-issue`, and the owner's answer is an ADR (`/log-decision`) or a `docs/refusals.md` row,
    never a fourth attempt.
-   **A finding the fix does not fix leaves it as an issue**, as at a wave close: each id (`**B1**`,
-   `**M1**`, `**K1**`, `**R1**`) is fixed on this branch, `/file-issue`d (then `/triage-issue`), or
-   refused in a sentence — a row each in the PR body's `| finding | disposition |` table:
-   `| security M1 | fixed <sha> |`, `#<n>` or `refused — <why>` (`make findings-check`).
+   **A finding the fix does not fix leaves it as an issue or a `docs/later.md` row** (D-257 clause 4): each id
+   (`**B1**`, `**M1**`, `**K1**`, `**R1**`) is fixed on this branch, `/file-issue`d (then `/triage-issue`),
+   refused in a sentence, or, when it is LOW and no user can see it, a row in `docs/later.md` keyed
+   `<verdict file> <id>` whose reason starts `LOW`. A finding a user can see is at least MEDIUM and is filed; a
+   BLOCKING one is never `later`. A row each in the PR body's `| finding | disposition |` table:
+   `| security M1 | fixed <sha> |`, `#<n>`, `refused — <why>` or `later` (`make findings-check`).
    No per-fix Tester: the next milestone Tester covers it (`.agents/rules/issues.md`, "Two working
    modes"; `docs/closure-checklist.md` §B.0); until then the red→green test and the gate are it.
 7. Commit this PR's `docs/process-log.md` entry (`/pre-merge` §8 has its format) with the fix, then
