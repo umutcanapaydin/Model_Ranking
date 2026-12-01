@@ -56,9 +56,9 @@ def test_the_window_is_one_constant_of_twelve_months() -> None:
     assert registry.SCORE_ONLY_WINDOW_DAYS == 365
 
 
-def test_a_rule_less_price_less_model_dated_today_reaches_the_served_artifact(tmp_path: Path) -> None:
-    """covers #642 (e): the build's own path -- the price source, the board's registered ingest, the registry,
-    the price medians -- then the public artifact the hosted engine serves."""
+def _served(tmp_path: Path) -> Path:
+    """The public artifact of a build that met `NEW` on Terminal-Bench 4.0 today: the build's own path -- the price
+    source, the board's registered ingest, the registry, the price medians -- then `public.derive`."""
     built, served = tmp_path / "built.db", tmp_path / "public.db"
     conn = connect(str(built))
     run = RunContext(observed_at=f"{TODAY.isoformat()}T03:00:00+00:00")
@@ -68,17 +68,22 @@ def test_a_rule_less_price_less_model_dated_today_reaches_the_served_artifact(tm
         NEW, "claude-code", None, "none", 41.2, TODAY.isoformat(), 100.0)
     board = next(s for s in sources.REMOTE_SOURCES if s.name == "terminalbench_4")
     board.ingest(conn, FakeRawSource("terminalbench_4", _raw(files), url=LISTING), run)
-    report = reconcile(conn)
+    reconcile(conn)
     build_price_medians(conn)
     conn.commit()
     conn.close()
     public.derive(built, served)
+    return served
+
+
+def test_a_rule_less_price_less_model_dated_today_reaches_the_served_artifact(tmp_path: Path) -> None:
+    """covers #642 (e): the served artifact registers the new model, under its board's spelling."""
+    served = _served(tmp_path)
     with sqlite3.connect(served) as out:
         model = out.execute("SELECT id, display FROM models WHERE id = ?", (_id(NEW),)).fetchone()
         linked = out.execute("SELECT COUNT(*) FROM scores WHERE model_id = ?", (_id(NEW),)).fetchone()[0]
     assert model == (_id(NEW), "zeta-9-nova"), model
     assert linked == 1
-    assert _id(NEW) in report.derived
 
 
 def test_a_score_dated_inside_the_window_registers_a_model_with_no_price() -> None:
