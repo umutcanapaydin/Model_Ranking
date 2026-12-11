@@ -1,13 +1,15 @@
 """#642 (D-258): a model with no curated rule and no price reaches the served artifact from a recent score.
 
 The owner (2026-12-01, translated): "when a new model comes out, nothing should have to be done by hand." A name no
-rule matches registers from its score alone when one of its rows is dated within `SCORE_ONLY_WINDOW_DAYS` of the
-build. An older or undated row does not register it. A derived id that is not itself a valid display is never
+rule matches registers from its score alone when it is young (`test_model_age_642.py`: a release date inside
+`SCORE_ONLY_WINDOW_DAYS`, or, undated, first seen inside it after the backlog) and one of its rows is dated inside
+the window. An older or undated row does not register it. A derived id that is not itself a valid display is never
 served as a model's name (#631).
 """
 
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 import json
 import sqlite3
@@ -15,11 +17,11 @@ from pathlib import Path
 
 from app.clients.fakes import FakeRawSource
 from app.workflows import public, registry, sources
-from app.workflows.ingest import RunContext, ingest_litellm
-from app.workflows.rank import build_price_medians
+from app.workflows.build import build
 from app.workflows.registry import derive_identity, reconcile
 from app.workflows.schema import connect
 
+from .test_build import PLANS_YAML, ROSTERS_YAML, _sources
 from .test_d194_build_path import PRICES
 from .test_terminalbench_4 import FILES, LISTING, _raw, _submission
 
@@ -36,8 +38,11 @@ def _id(name: str) -> str:
     return derived.model_id
 
 
-def _conn(scores: list[tuple[str, str | None]], prices: list[str] = ()) -> sqlite3.Connection:  # type: ignore[assignment]
+def _conn(scores: list[tuple[str, str | None]], prices: list[str] = (),  # type: ignore[assignment]
+          seen: dt.date = TODAY) -> sqlite3.Connection:
+    """`scores` on a board, each name first seen on `seen`: a new model, so its age is no bar."""
     conn = connect(":memory:")
+    conn.executemany("INSERT OR IGNORE INTO name_history VALUES (?, ?)", [(n, seen.isoformat()) for n, _ in scores])
     conn.executemany(
         "INSERT INTO pricing (alias, input_per_m, output_per_m, source, source_url, observed_at) "
         "VALUES (?, 1, 2, 'litellm', 'u', 'z')", [(a,) for a in prices])
@@ -56,23 +61,31 @@ def test_the_window_is_one_constant_of_twelve_months() -> None:
     assert registry.SCORE_ONLY_WINDOW_DAYS == 365
 
 
-def _served(tmp_path: Path) -> Path:
-    """The public artifact of a build that met `NEW` on Terminal-Bench 4.0 today: the build's own path -- the price
-    source, the board's registered ingest, the registry, the price medians -- then `public.derive`."""
-    built, served = tmp_path / "built.db", tmp_path / "public.db"
-    conn = connect(str(built))
-    run = RunContext(observed_at=f"{TODAY.isoformat()}T03:00:00+00:00")
-    ingest_litellm(conn, FakeRawSource("litellm", PRICES), run)
+def _night(tmp_path: Path, name: str, live: Path | None, *, with_new: bool) -> Path:
+    """One night's build through `build()`, the refresh's own entry point, carrying `live`'s history; Terminal-Bench
+    4.0 lists `NEW` when `with_new`."""
     files = dict(FILES)
-    files[f"{TODAY.isoformat()}-acme-zeta-9-nova-claude-code.json"] = _submission(
-        NEW, "claude-code", None, "none", 41.2, TODAY.isoformat(), 100.0)
+    if with_new:
+        files[f"{TODAY.isoformat()}-acme-zeta-9-nova-claude-code.json"] = _submission(
+            NEW, "claude-code", None, "none", 41.2, TODAY.isoformat(), 100.0)
     board = next(s for s in sources.REMOTE_SOURCES if s.name == "terminalbench_4")
-    board.ingest(conn, FakeRawSource("terminalbench_4", _raw(files), url=LISTING), run)
-    reconcile(conn)
-    build_price_medians(conn)
-    conn.commit()
+    board = dataclasses.replace(board, client=lambda: FakeRawSource("terminalbench_4", _raw(files), url=LISTING),
+                                minimum_rows=1)
+    path = tmp_path / name
+    conn = connect(str(path))
+    build(conn, plans_yaml=PLANS_YAML, rosters_yaml=ROSTERS_YAML, sources=(*_sources(), board), minimum_models=2,
+          carry_from=live, now=dt.datetime.combine(TODAY, dt.time(3), tzinfo=dt.UTC))
     conn.close()
-    public.derive(built, served)
+    return path
+
+
+def _served(tmp_path: Path, *, first_night_has_new: bool = False) -> Path:
+    """The public artifact of the second night with this rule: the first night recorded the backlog, the second
+    met `NEW` on Terminal-Bench 4.0 (or met it again, when the first night already had it)."""
+    first = _night(tmp_path, "first.db", None, with_new=first_night_has_new)
+    second = _night(tmp_path, "second.db", first, with_new=True)
+    served = tmp_path / "public.db"
+    public.derive(second, served)
     return served
 
 
@@ -84,6 +97,13 @@ def test_a_rule_less_price_less_model_dated_today_reaches_the_served_artifact(tm
         linked = out.execute("SELECT COUNT(*) FROM scores WHERE model_id = ?", (_id(NEW),)).fetchone()[0]
     assert model == (_id(NEW), "zeta-9-nova"), model
     assert linked == 1
+
+
+def test_a_model_already_on_a_board_the_first_night_is_the_backlog(tmp_path: Path) -> None:
+    """The other half of the owner's rule: what boards listed before this rule's first night stays out."""
+    served = _served(tmp_path, first_night_has_new=True)
+    with sqlite3.connect(served) as out:
+        assert out.execute("SELECT 1 FROM models WHERE id = ?", (_id(NEW),)).fetchone() is None
 
 
 def test_a_score_dated_inside_the_window_registers_a_model_with_no_price() -> None:
@@ -134,10 +154,10 @@ def test_a_derived_id_that_is_no_valid_display_is_never_served_as_a_name() -> No
 def test_the_build_passes_its_own_date_to_the_window() -> None:
     """A build of an older day reads the window from that day, so a dry run on a kept state is reproducible."""
     then = dt.date(2026, 11, 30)
-    conn = _conn([("Zeta 9 Nova", "2025-12-01")])
+    conn = _conn([("Zeta 9 Nova", "2025-12-01")], seen=then)
     reconcile(conn, today=then)
     assert _registered(conn) == {_id("zeta-9-nova")}
-    conn = _conn([("Zeta 9 Nova", "2025-11-29")])
+    conn = _conn([("Zeta 9 Nova", "2025-11-29")], seen=then)
     reconcile(conn, today=then)
     assert _registered(conn) == set()
 
