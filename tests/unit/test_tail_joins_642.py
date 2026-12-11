@@ -35,6 +35,8 @@ def _conn(prices: list[str], scores: list[str]) -> sqlite3.Connection:
         "INSERT INTO scores (raw_name, benchmark, metric, score, harness, effort, run_date, source, source_url, "
         "observed_at) VALUES (?, 'B', 'm', 70, 'none', 'unspecified', '2026-11-25', 'arena', 'u', 'z')",
         [(s,) for s in scores])
+    # D-258 clause 2: every name first seen on this night, so its age is no bar to the joins tested here.
+    conn.executemany("INSERT INTO name_history VALUES (?, ?)", [(s, TODAY.isoformat()) for s in scores])
     conn.commit()
     return conn
 
@@ -93,14 +95,31 @@ def test_a_dated_release_with_its_own_price_stays_its_own_model() -> None:
     assert _model_of(conn, "zeta-9-0613") == _id("zeta-9-0613")
 
 
-def test_an_old_dated_release_joins_too() -> None:
-    """A join gives the name its parent's price, so the score-only window does not apply to it."""
+def _gpt4(own_score: bool) -> sqlite3.Connection:
     conn = connect(":memory:")
     conn.execute("INSERT INTO pricing (alias, input_per_m, output_per_m, source, source_url, observed_at) "
                  "VALUES ('openai/gpt-4', 30, 60, 'litellm', 'u', 'z')")
-    conn.execute("INSERT INTO scores (raw_name, benchmark, metric, score, harness, effort, run_date, source, "
-                 "source_url, observed_at) VALUES ('gpt-4-0314', 'B', 'm', 70, 'none', 'unspecified', '2023-03-14', "
-                 "'epoch_x', 'u', 'z')")
+    for name in ["gpt-4-0314", *(["gpt-4"] if own_score else [])]:
+        conn.execute("INSERT INTO scores (raw_name, benchmark, metric, score, harness, effort, run_date, source, "
+                     "source_url, observed_at) VALUES (?, 'B', 'm', 70, 'none', 'unspecified', '2023-03-14', "
+                     "'epoch_x', 'u', 'z')", (name,))
+        conn.execute("INSERT INTO name_history VALUES (?, NULL)", (name,))
+    conn.execute("INSERT INTO model_facts (raw_name, released, flag, source, source_url, observed_at) "
+                 "VALUES ('gpt-4', '2023-03-14', NULL, 'epoch_access', 'u', 'z')")
+    return conn
+
+
+def test_an_old_priced_model_whose_only_score_is_a_joined_release_stays_out() -> None:
+    """The owner's correction A (2026-12-11): GPT-4 (2023) entered the first dry run this way. A join that gives a
+    price its only score registers the model by D-258, so the model's age decides."""
+    conn = _gpt4(own_score=False)
+    reconcile(conn, today=TODAY)
+    assert _model_of(conn, "gpt-4-0314") is None
+
+
+def test_an_old_priced_model_with_a_score_of_its_own_still_takes_its_dated_release() -> None:
+    """D-157's price AND score registers it, whatever its age; the dated release joins it as before."""
+    conn = _gpt4(own_score=True)
     reconcile(conn, today=TODAY)
     assert _model_of(conn, "gpt-4-0314") == _id("gpt-4")
 

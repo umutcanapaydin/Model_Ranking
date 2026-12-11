@@ -1820,10 +1820,13 @@ def _served_without(target: Path, sources: set[str]) -> ServingSummary:
             scratch.execute(
                 f"DELETE FROM {table} WHERE source IN ({marks})", tuple(sources))  # noqa: S608
         today = dt.datetime.now(tz=dt.UTC).date()
+        # The carried tables that link a row to a model (`model_facts` keys a source's name and links none).
+        linking = [t for t in CARRY_TABLES if t in present
+                   and "model_id" in {row[1] for row in scratch.execute(f"PRAGMA table_info({t})")}]
         for model_id in sorted(touched):
             if still_registered(scratch, model_id, today):
                 continue
-            for table in (t for t in CARRY_TABLES if t in present):
+            for table in linking:
                 scratch.execute(f"UPDATE {table} SET model_id = NULL WHERE model_id = ?", (model_id,))  # noqa: S608
             scratch.execute("DELETE FROM models WHERE id = ?", (model_id,))
         # The ranking reads prices from `px_median`, which the build DERIVES from `pricing`; left

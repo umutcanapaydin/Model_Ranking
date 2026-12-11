@@ -30,6 +30,8 @@ def _conn(prices: list[str], scores: list[tuple[str, str | None]]) -> sqlite3.Co
     conn.executemany(
         "INSERT INTO scores (raw_name, benchmark, metric, score, harness, effort, run_date, source, source_url, "
         "observed_at) VALUES (?, 'B', 'm', 70, 'none', 'unspecified', ?, 'epoch_x', 'u', 'z')", scores)
+    # D-258 clause 1: each name first seen on this night, so a model's age is no bar to what is disclosed here.
+    conn.executemany("INSERT OR IGNORE INTO name_history VALUES (?, ?)", [(n, TODAY.isoformat()) for n, _ in scores])
     conn.commit()
     return conn
 

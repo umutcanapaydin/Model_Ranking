@@ -148,9 +148,9 @@ def test_the_slice_survey_counts_rows_and_the_models_the_engine_can_rank(tmp_pat
     assert by_board["arena_text_multi_turn"]["floor"] == 2
     assert by_board["arena_text_multi_turn"]["ranked_population"] == 2
     assert by_board["arena_vision_ocr"]["ranked_population"] == 1
-    # D-258 (#642): `unknown-x`, dated inside the score-only window, registers from its score alone; the ranked
-    # population (reconciled and priced) above is unchanged by it.
-    assert survey["models_after"] == survey["models_before"] + 1
+    # D-258 (#642): `unknown-x` has no price, no release date and no first night in the artifact's history: it is
+    # the backlog, so it registers nothing. The ranked population (reconciled and priced) above is its own count.
+    assert survey["models_after"] == survey["models_before"]
     assert survey["bytes_after"] >= survey["bytes_before"] > 0  # four rows may fit free pages
     assert artifact.read_bytes() == before, "the survey wrote to the served artifact"
 

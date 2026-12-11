@@ -56,7 +56,7 @@ from app.clients.arena import METRIC as ARENA_ELO
 from app.clients.arena_slices import ARENA_SLICES, ArenaSlice, fetch_slices
 from app.clients.epoch_board import EpochBoard, parse_board, read_bundle_file
 from app.clients.protocols import SourceError, cycle_budget
-from app.workflows import access
+from app.workflows import access, model_age
 from app.workflows.epoch import committed_last_verified
 from app.workflows.ingest import RunContext, SourceReport, _calendar_date, _store_scores
 from app.workflows.plans import ingest_plans
@@ -126,6 +126,8 @@ class BuildReport:
     dropped: list[list[str]] = field(default_factory=list)
     score_only: list[str] = field(default_factory=list)
     duplicates: list[str] = field(default_factory=list)
+    #: D-258 (#642): how many board names this build met for the first time (dated tonight in `name_history`).
+    names_first_seen: int = 0
     #: M17-W3: how Epoch's accessibility names linked to models, and the models left without a
     #: value because their names disagree.
     access: dict[str, object] = field(default_factory=dict)
@@ -170,6 +172,7 @@ class BuildReport:
             "access": self.access,
             "score_only": self.score_only,
             "duplicates": self.duplicates,
+            "names_first_seen": self.names_first_seen,
             "dropped": self.dropped,
         }
 
@@ -252,7 +255,7 @@ def _ingest_curated(
 #: D-144 as ruled by the owner, D-156. "If the data is about a month old, the list drops."
 CARRY_MAX_AGE = dt.timedelta(days=30)
 #: The tables a source's rows live in, all carried alike (D-156). `access` joined at M17-W3.
-CARRY_TABLES = ("scores", "pricing", "access")
+CARRY_TABLES = ("scores", "pricing", "access", "model_facts")
 
 
 @dataclass
@@ -536,14 +539,19 @@ def _ingest_access(
         if bundle_dir is None:
             msg = "no local bundle directory supplied"
             raise SourceError(msg)
-        rows, _skipped = access.parse_metadata(read_bundle_file(bundle_dir, access.FILE, source))
+        text = read_bundle_file(bundle_dir, access.FILE, source)
+        rows, _skipped = access.parse_metadata(text)
         if not rows:
             msg = f"parsed 0 rows from {access.FILE}"
             raise SourceError(msg)
         stored = access.store(conn, rows, source=source, source_url=f"epoch-bundle#{access.FILE}",
                               observed_at=run.observed_at)
+        # D-258 (#642): the same file dates releases and marks the unreleased, for the score-only rule.
+        model_age.store_facts(conn, access.parse_facts(text), source=source,
+                              source_url=f"epoch-bundle#{access.FILE}", observed_at=run.observed_at)
     except (SourceError, OSError) as exc:
-        reset_source(conn, "access", source)
+        for table in ("access", "model_facts"):
+            reset_source(conn, table, source)
         if drift is not None and bundle_dir is not None:
             drift.append(f"{source}: {exc}")
         missing = [] if _fall_back(conn, carry, source) == "carried" else [f"{source}: {exc}"]
@@ -718,7 +726,7 @@ def _ingest_sources(
                 # which ends the transaction and discards outstanding savepoints. `reset_source` is
                 # the mechanism this project already uses to replace a source's working set, so the
                 # rollback is expressed in the same terms as the write.
-                for table in ("pricing", "scores"):
+                for table in ("pricing", "scores", "model_facts"):
                     reset_source(conn, table, source.name)
                 # D-156: every source carries forward its last good data for up to CARRY_MAX_AGE, the
                 # required ones included (ruled 2026-09-23). Only when there is nothing young enough to
@@ -816,8 +824,11 @@ def build(
     )
 
     counted = _unconfirmed_suffix_rows(conn)
-    # D-258: the score-only window reads the build's own date, so a dry run of a kept state is reproducible.
-    reconciled = reconcile(conn, today=(now or dt.datetime.now(tz=dt.UTC)).date())
+    # D-258: the score-only window reads the build's own date, so a dry run of a kept state is reproducible; and
+    # each board name's first night, carried from the live artifact (the first night records the backlog undated).
+    today = (now or dt.datetime.now(tz=dt.UTC)).date()
+    report.names_first_seen = model_age.record_names(conn, Path(carry_from) if carry_from is not None else None, today)
+    reconciled = reconcile(conn, today=today)
     report.sources = _discount_resolved_efforts(conn, report.sources, counted)
     run.reports[:] = _discount_resolved_efforts(conn, run.reports, counted)  # #103: one account
     if reconciled.models_registered < minimum_models:

@@ -19,6 +19,7 @@ import json
 from typing import Any, TypeGuard
 
 from app.clients.protocols import SourceError, fetch_bounded
+from app.workflows.model_age import ROUTER, ROUTER_FAMILY, FactRow, calendar_date
 from app.workflows.registry import named_vendors, route_vendor
 from app.workflows.schema import PricingRow
 
@@ -102,3 +103,31 @@ def parse_models_dev(
                 source_url=source_url,
             )
     return list(best.values()), skipped
+
+
+def parse_facts(raw: str) -> list[FactRow]:
+    """D-258 (#642): each catalogue entry's release date and whether models.dev files it as a router, from EVERY
+    provider -- a release date is the same fact wherever it is listed, unlike a price (D-194). Each entry is
+    recorded under its key, its key's last segment and its display name, as the registry derives any of them."""
+    try:
+        payload: Any = json.loads(raw)
+    except (ValueError, RecursionError) as exc:
+        msg = f"models_dev payload is not valid JSON: {exc}"
+        raise SourceError(msg) from exc
+    if not isinstance(payload, dict):
+        msg = f"models_dev payload is valid JSON but not an object: got {type(payload).__name__}"
+        raise SourceError(msg)
+    rows: list[FactRow] = []
+    for entry in payload.values():
+        models = entry.get("models") if isinstance(entry, dict) else None
+        for key, info in (models.items() if isinstance(models, dict) else ()):
+            if not isinstance(info, dict) or not isinstance(key, str):
+                continue
+            family = info.get("family")
+            flag = ROUTER if isinstance(family, str) and ROUTER_FAMILY.search(family.lower()) else None
+            released = calendar_date(info.get("release_date"))
+            name = info.get("name")
+            for spelling in {key, key.rsplit("/", 1)[-1], name if isinstance(name, str) else ""}:
+                if spelling.strip():
+                    rows.append(FactRow(spelling.strip(), released, flag))
+    return rows

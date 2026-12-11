@@ -17,6 +17,7 @@ import re
 import sqlite3
 from dataclasses import dataclass, field
 
+from app.workflows import model_age
 from app.workflows.schema import EFFORT_LEVELS, EFFORT_UNSPECIFIED
 
 #: The harness of a SWE-bench entry that names none (REQ-ING-002). Here, not in the client, so the
@@ -966,6 +967,14 @@ def _derived_display(model_id: str, names: list[str], *, media: bool = False,
             # spaced twice, read as another id, so the id was served (#544).
             bare = " ".join(_MEDIA_BRACKETS.sub(" ", bare).split())
         derived = derive_identity(written, media=media)
+        if joined and not media and (derived is None or derived.model_id not in reads_as):
+            # D-258 clause 3: a name joined by an affix reads as this model without it (`NVIDIA-Nemotron-3-Ultra
+            # (NVFP4)` is `Nemotron-3-Ultra`); that form is the name served.
+            for form in _affix_forms(written):
+                if (stripped := derive_identity(form)) is not None and stripped.model_id == model_id:
+                    bare = written = form.strip()
+                    derived = stripped
+                    break
         if _DISPLAY.fullmatch(bare) and derived is not None and derived.model_id in reads_as:
             candidates.add(bare)
     spaced = sorted(n for n in candidates if " " in n)
@@ -1090,6 +1099,61 @@ def recent(run_date: str | None, today: dt.date) -> bool:
     return today - dt.timedelta(days=SCORE_ONLY_WINDOW_DAYS) <= day <= today + dt.timedelta(days=1)
 
 
+def _inside(day: str | None, today: dt.date) -> bool:
+    """Whether a model's age date (a release, or a first night) falls in the score-only window."""
+    return recent(day, today)
+
+
+#: D-258 clause 2 (the owner, 2026-12-11): a name that says it is no release is no model to rank, whatever board
+#: lists it -- whole words only, so `Internalis` is a name and `nvila-internal-15b` is not a release.
+_NOT_A_RELEASE = re.compile(r"(?<![a-z])(internal|experimental|pre-?release|fallback)(?![a-z])", re.IGNORECASE)
+
+
+class _Ages:
+    """What the sources and the history say of each derived id's age and kind (D-258 clause 2): the earliest
+    release date any source gives under a name deriving to it, the flags a source sets, and each board name's
+    first night."""
+
+    def __init__(self, conn: sqlite3.Connection) -> None:
+        self.released: dict[str, str] = {}
+        self.flags: dict[str, set[str]] = {}
+        derived: dict[str, str | None] = {}
+        for name, released, flag in model_age.facts(conn):
+            if name not in derived:
+                identity = derive_identity(resolve_effort(name).model_name)
+                derived[name] = identity.model_id if identity is not None else None
+            model_id = derived[name]
+            if model_id is None:
+                continue
+            if released and (model_id not in self.released or released < self.released[model_id]):
+                self.released[model_id] = released
+            if flag:
+                self.flags.setdefault(model_id, set()).add(flag)
+        self.first_seen = model_age.first_seen(conn)
+
+    def refusal(self, ids: set[str], names: list[tuple[str, str, str | None, str]], today: dt.date) -> str | None:
+        """Why the model these ids and board names make may not register from a score alone, or None."""
+        for *_, part in names:
+            if word := _NOT_A_RELEASE.search(part):
+                return f"not a model: its name says {word.group(1).lower()} (D-258)"
+        flags = set().union(*(self.flags.get(i, set()) for i in ids))
+        if model_age.UNRELEASED in flags:
+            return "not a model: its source marks it unreleased (D-258)"
+        if model_age.ROUTER in flags:
+            return "not a model: models.dev files it as a router (D-258)"
+        dates = [self.released[i] for i in ids if i in self.released]
+        if dates:
+            released = min(dates)
+            return None if _inside(released, today) else (
+                f"released {released}, outside the {SCORE_ONLY_WINDOW_DAYS}-day window (D-258)")
+        firsts = [self.first_seen.get(raw_name) for raw_name, *_ in names]
+        if not firsts or any(first is None for first in firsts):
+            return "no release date, and on a board before D-258's first night: the backlog (D-258)"
+        first = min(f for f in firsts if f)
+        return None if _inside(first, today) else (
+            f"no release date, and first seen {first}, over {SCORE_ONLY_WINDOW_DAYS} days ago (D-258)")
+
+
 @dataclass
 class _Pending:
     """Names no curated rule matched, grouped by derived id until both halves are known."""
@@ -1141,6 +1205,120 @@ def _join_tails(conn: sqlite3.Connection, pending: _Pending, curated: set[str]) 
             pending.joined.setdefault(parent, set()).add(model_id)
             joined.append((model_id, parent))
     return joined
+
+
+#: D-258 clause 3 (the owner's correction C, 2026-12-11): a quantization or a host added to a model's name is the same
+#: model -- `(NVFP4)`, `-bf16`, `-int4-gguf`, `-together`, `fw-`, `-self-hosted` -- as is a maker's name before its
+#: own family word (`NVIDIA-Nemotron-3-Ultra`). A parameter size (`-550B-A55B`) is the same model only when no other
+#: size of it is on a board or priced: the sized name joins the bare one, or the bare score-only name joins the one
+#: priced size. Otherwise the pair is a possible duplicate, listed and never joined.
+_QUANT_WORD = r"(?:nv|mx)?fp(?:4|8|16)|bf16|int[48]|awq|gptq|gguf|w4a16|w8a8"
+_HOST_WORD = r"together|fireworks|fw|self-hosted"
+_QUANT_BRACKET = re.compile(rf"\s*\(\s*(?:{_QUANT_WORD})\s*\)", re.IGNORECASE)
+_AFFIX_WORD = re.compile(rf"[-_\s]+(?:{_QUANT_WORD}|{_HOST_WORD})(?=[-_\s(]|\Z)", re.IGNORECASE)
+_HOST_HEAD = re.compile(rf"\A(?:{_HOST_WORD})[-_\s/]+", re.IGNORECASE)
+_SIZE_WORD = re.compile(r"[-_\s]+\d+(?:\.\d+)?[bm](?:[-_\s]+a\d+(?:\.\d+)?b)?(?=[-_\s(]|\Z)", re.IGNORECASE)
+_HEAD_WORD = re.compile(r"\A([A-Za-z][A-Za-z0-9]*)[-_\s]+(?=\S)")
+#: A maker's other name for its own models, a named entry with its reason (AGENTS.md 3.5): the one brand pair a
+#: board spells both ways. Adding a pair here is a curation decision, made with the maker's own page.
+BRAND_NAMES: dict[str, tuple[str, str]] = {
+    "dola": ("doubao", "ByteDance names its Seed models Dola outside China and Doubao in it (Dola Seed 2.0 Pro)"),
+}
+
+
+def _affix_forms(part: str) -> tuple[str, str]:
+    """`part` without its quantization, host and maker affixes, and that form without a parameter size too."""
+    text = _HOST_HEAD.sub("", _QUANT_BRACKET.sub("", part))
+    while (shorter := _AFFIX_WORD.sub("", text)) != text:
+        text = shorter
+    if head := _HEAD_WORD.match(text):
+        word, rest = head.group(1).lower(), text[head.end():]
+        if (vendor := _VENDOR_SLUGS.get(word)) is not None and vendor in named_vendors(rest):
+            text = rest
+        elif word in BRAND_NAMES:
+            brand = BRAND_NAMES[word][0]
+            text = (brand.capitalize() if head.group(1)[:1].isupper() else brand) + text[len(head.group(1)):]
+    return text, _SIZE_WORD.sub("", text)
+
+
+def _size_key(form: str) -> str:
+    """A parameter size's total, as a key: `-550B-A55B` and `-550b` are both `550b`."""
+    found = _SIZE_WORD.search(form)
+    total = re.search(r"\d+(?:\.\d+)?[bm]", found.group(0).lower()) if found else None
+    return total.group(0) if total else ""
+
+
+def _affix_targets(pending: _Pending, targets: set[str]) -> tuple[dict[str, str], dict[str, dict[str, str]]]:
+    """Each staged score id's certain affix parent, and for each target the staged ids -- scored or priced, read
+    from their board names and their price aliases' last segments -- that reach it only by dropping a size, each
+    with that size."""
+    certain: dict[str, str] = {}
+    sized: dict[str, dict[str, str]] = {}
+    spellings = [(model_id, part, True) for model_id, names in pending.scores.items() for *_, part in names]
+    spellings += [(model_id, alias.rsplit("/", 1)[-1], False) for model_id, aliases in pending.prices.items()
+                  for alias in aliases]
+    for model_id, part, scored in spellings:
+        plain, bare = _affix_forms(part)
+        for form, by_size in ((plain, False), (bare, True)):
+            if form == part or (by_size and bare == plain) or (not by_size and not scored):
+                continue
+            derived = derive_identity(form)
+            if derived is None or derived.model_id == model_id or derived.model_id not in targets:
+                continue
+            if by_size:
+                sized.setdefault(derived.model_id, {})[model_id] = _size_key(plain)
+            else:
+                certain.setdefault(model_id, derived.model_id)
+    return certain, sized
+
+
+def _sized_joins(pending: _Pending, certain: dict[str, str], sized: dict[str, dict[str, str]]) -> list[str]:
+    """Add to `certain` the joins a parameter size makes when the model comes in one size only: a sized score-only
+    name joins the bare model, or, when the bare name has no price, the bare name and every sized score-only name
+    join the priced size that has a score. Returns the possible duplicates: a model in two sizes or more."""
+    unpriced = set(pending.scores) - set(pending.prices)
+    scored = set(pending.scores) | set(certain.values())
+    possible: list[str] = []
+    for target, members in sized.items():
+        if len(set(members.values())) != 1:
+            possible += [f"{certain.get(m, m)} ~ {target}" for m in members]
+            continue
+        priced = sorted((m for m in members if m in pending.prices), key=lambda m: (m not in scored, m))
+        anchor = priced[0] if target in unpriced and priced and target not in certain else target
+        if anchor != target:
+            certain[target] = anchor
+        for member in members:
+            if member in unpriced and member not in certain and member != anchor:
+                certain[member] = anchor
+            elif member in pending.prices and target in pending.prices and member != anchor:
+                possible.append(f"{member} ~ {target}")
+    return possible
+
+
+def _join_affixes(conn: sqlite3.Connection, pending: _Pending, curated: set[str],
+                  seen: dict[str, ModelRule]) -> tuple[int, list[str]]:
+    """D-258 clause 3: join each price-less score id onto the model it differs from only by an affix. Returns the
+    score names linked to a curated model, and the possible duplicates: a model in several sizes."""
+    targets = set(pending.scores) | set(pending.prices) | set(seen)
+    certain, sized = _affix_targets(pending, targets)
+    possible = _sized_joins(pending, certain, sized)
+    linked = 0
+    for child in sorted(set(certain) & (set(pending.scores) - set(pending.prices) - curated)):
+        parent, hops = certain[child], 0
+        while parent in certain and parent != child and hops < len(certain):
+            parent, hops = certain[parent], hops + 1
+        if parent == child or child not in pending.scores:
+            continue
+        names = pending.scores.pop(child)
+        if parent in seen:
+            for raw_name, effort, *_ in names:
+                conn.execute("UPDATE scores SET model_id = ? WHERE raw_name = ? AND effort = ? AND model_id IS NULL",
+                             (parent, raw_name, effort))
+            linked += len(names)
+            continue
+        pending.scores.setdefault(parent, []).extend(names)
+        pending.joined.setdefault(parent, set()).add(child)
+    return linked, sorted(set(possible))
 
 
 def _register_derived(conn: sqlite3.Connection, pending: _Pending, model_id: str) -> tuple[int, int] | None:
@@ -1297,7 +1475,7 @@ def _stage_scores(conn: sqlite3.Connection, seen: dict[str, ModelRule], pending:
 
 
 def _drop_unregistered(pending: _Pending, linked: set[str], curated: set[str], unnamed: set[str],
-                       dropped: list[str], why: dict[str, str]) -> None:
+                       dropped: list[str], why: dict[str, str], refused: dict[str, str]) -> None:
     """Every staged name whose id was not registered is dropped, with the reason its id was not (D-258 clause 5)."""
     for mid, aliases in pending.prices.items():
         for alias in aliases if mid not in linked else ():
@@ -1306,18 +1484,20 @@ def _drop_unregistered(pending: _Pending, linked: set[str], curated: set[str], u
     for mid, names in pending.scores.items():
         if mid in linked:
             continue
-        reason = ("a curated rule owns its id (D-157 clause 1)" if mid in curated
-                  else "no name it may be served under (#631)" if mid in unnamed
-                  else f"no price, and no row dated within {SCORE_ONLY_WINDOW_DAYS} days (D-258)")
+        fallback = ("no name it may be served under (#631)" if mid in unnamed
+                    else f"no price, and no row dated within {SCORE_ONLY_WINDOW_DAYS} days (D-258)")
+        reason = "a curated rule owns its id (D-157 clause 1)" if mid in curated else refused.get(mid, fallback)
         for name in names:
             dropped.append(name[0])
             why.setdefault(name[0], reason)
 
 
-def _duplicates(score_only: tuple[str, ...], priced: set[str]) -> tuple[str, ...]:
+def _duplicates(score_only: tuple[str, ...], priced: set[str], possible: list[str] = (),  # type: ignore[assignment]
+                registered: set[str] = frozenset()) -> tuple[str, ...]:  # type: ignore[assignment]
     """D-258 clause 5: each score-only model beside a registered model it differs from only by a date or version
-    tail -- the pairs a tail join left apart, because several versions named no one parent."""
-    pairs = set()
+    tail -- the pairs a tail join left apart, because several versions named no one parent -- and each possible
+    affix duplicate (a parameter size two models share) whose two sides both registered."""
+    pairs = {pair for pair in possible if set(pair.split(" ~ ")) <= registered}
     for mid in score_only:
         for other in priced:
             if (other.startswith(mid) and _VERSION_TAIL.fullmatch(other[len(mid):])) or (
@@ -1368,10 +1548,21 @@ def reconcile(conn: sqlite3.Connection, *, today: dt.date | None = None) -> Reco
                 (rule.canonical_id, rule.display, rule.vendor),
             )
         curated = {rule.canonical_id for rule in MODEL_RULES}
+        # D-258 clause 1: the ids with a board name of their own. A priced id that gets its only score through a
+        # join comes in by D-258, not by D-157's price AND score, and is judged by its age as a score-only one is.
+        own_scored = set(pending.scores)
         _join_tails(conn, pending, curated)
+        affixed, possible = _join_affixes(conn, pending, curated, seen)
+        s_matched += affixed
+        ages = _Ages(conn)
         derived_ids: list[str] = []
         unnamed: set[str] = set()
+        refused: dict[str, str] = {}
         for model_id in pending.ready(curated):
+            if (model_id not in pending.prices or model_id not in own_scored) and (refusal := ages.refusal(
+                    {model_id} | pending.joined.get(model_id, set()), pending.scores[model_id], today)) is not None:
+                refused[model_id] = refusal
+                continue
             linked_counts = _register_derived(conn, pending, model_id)
             if linked_counts is None:
                 unnamed.add(model_id)
@@ -1379,7 +1570,7 @@ def reconcile(conn: sqlite3.Connection, *, today: dt.date | None = None) -> Reco
             derived_ids.append(model_id)
             p_matched += linked_counts[0]
             s_matched += linked_counts[1]
-        _drop_unregistered(pending, set(derived_ids), curated, unnamed, dropped, why)
+        _drop_unregistered(pending, set(derived_ids), curated, unnamed, dropped, why, refused)
         media_matched, media_models = _reconcile_media(conn, dropped)
         s_matched += media_matched
         registered = set(seen) | set(derived_ids)
@@ -1396,5 +1587,5 @@ def reconcile(conn: sqlite3.Connection, *, today: dt.date | None = None) -> Reco
         tuple(derived_ids),
         tuple(sorted((name, why.get(name, WHY_UNREADABLE)) for name in set(dropped))),
         score_only,
-        _duplicates(score_only, registered - set(score_only)),
+        _duplicates(score_only, registered - set(score_only), possible, registered),
     )

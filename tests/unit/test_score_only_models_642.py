@@ -73,7 +73,7 @@ def _night(tmp_path: Path, name: str, live: Path | None, *, with_new: bool) -> P
                                 minimum_rows=1)
     path = tmp_path / name
     conn = connect(str(path))
-    build(conn, plans_yaml=PLANS_YAML, rosters_yaml=ROSTERS_YAML, sources=(*_sources(), board), minimum_models=2,
+    build(conn, plans_yaml=PLANS_YAML, rosters_yaml=ROSTERS_YAML, sources=(*_sources(pricing=PRICES), board), minimum_models=2,
           carry_from=live, now=dt.datetime.combine(TODAY, dt.time(3), tzinfo=dt.UTC))
     conn.close()
     return path

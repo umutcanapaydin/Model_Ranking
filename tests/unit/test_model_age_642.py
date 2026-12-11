@@ -201,7 +201,7 @@ def test_models_dev_gives_release_dates_from_every_provider_and_flags_its_router
                                   "release_date": "2026-06-15"},
             "orcarouter/auto": {"id": "orcarouter/auto", "family": "auto", "release_date": "bad"}}},
     })
-    rows = {r.raw_name: r for r in parse_facts(raw)}
+    rows = {r.raw_name: r for r in model_age.merged(parse_facts(raw))}
     assert rows["zeta-9-nova"].released == "2026-11-30"
     assert rows["Zeta 9 Nova"].flag is None
     assert rows["fusion"].flag == model_age.ROUTER
@@ -215,7 +215,7 @@ def test_epochs_metadata_gives_release_dates_and_marks_the_unreleased() -> None:
     text = ("model_version,model_group,date,display_name,organization,country,accessibility,training_compute_flop\n"
             "zeta-9-nova,g,2026-11-30,Zeta 9 Nova,o,c,API access,\n"
             "gdm-ai-co-mathematician,g,2026-05-08,AI co-mathematician,o,c,Unreleased,\n")
-    rows = {r.raw_name: r for r in parse_facts(text)}
+    rows = {r.raw_name: r for r in model_age.merged(parse_facts(text))}
     assert rows["zeta-9-nova"].released == "2026-11-30"
     assert rows["Zeta 9 Nova"].released == "2026-11-30"
     assert rows["gdm-ai-co-mathematician"].flag == model_age.UNRELEASED

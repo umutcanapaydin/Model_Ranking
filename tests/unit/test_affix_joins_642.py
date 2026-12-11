@@ -90,3 +90,54 @@ def test_an_affix_with_no_model_to_join_registers_as_itself() -> None:
     conn = _conn(["Zeta 9 Nova (NVFP4)"])
     reconcile(conn, today=TODAY)
     assert _model_of(conn, "Zeta 9 Nova (NVFP4)") == _id("Zeta 9 Nova (NVFP4)")
+
+
+@pytest.mark.parametrize(("child", "price", "display"), [
+    ("NVIDIA-Nemotron-3-Ultra-550B-A55B (NVFP4)", "nvidia/nemotron-3-ultra-550b-a55b", "Nemotron-3-Ultra-550B-A55B"),
+    ("Dola Seed 2.0 Pro", "volcengine/doubao-seed-2.0-pro", "Doubao Seed 2.0 Pro"),
+])
+def test_a_model_named_only_by_an_affixed_spelling_is_served_under_it_without_the_affix(
+        child: str, price: str, display: str) -> None:
+    """The display test's finding: a priced model whose only board name carries an affix was served as its raw id."""
+    conn = _conn([child], prices=[price])
+    reconcile(conn, today=TODAY)
+    assert conn.execute("SELECT display FROM models WHERE id = ?", (_id(price),)).fetchone() == (display,)
+
+
+def test_a_bare_score_only_name_joins_the_one_priced_size() -> None:
+    """The owner's Nemotron 3 Ultra: the board's bare name and the one size a price source sells are one model."""
+    conn = _conn(["Nemotron 3 Ultra"], prices=["nvidia/nemotron-3-ultra-550b-a55b"])
+    reconcile(conn, today=TODAY)
+    assert _model_of(conn, "Nemotron 3 Ultra") == _id("nemotron-3-ultra-550b-a55b")
+
+
+def test_a_bare_name_with_two_priced_sizes_joins_neither() -> None:
+    conn = _conn(["Zeta 9 Nova"], prices=["acme/zeta-9-nova-30b-a3b", "acme/zeta-9-nova-120b-a12b"])
+    reconcile(conn, today=TODAY)
+    assert _model_of(conn, "Zeta 9 Nova") == _id("Zeta 9 Nova")
+
+
+def test_a_self_hosted_run_joins_its_model() -> None:
+    conn = _conn(["gemma-4-31B-it-self-hosted", "gemma-4-31b-it"])
+    reconcile(conn, today=TODAY)
+    assert _model_of(conn, "gemma-4-31B-it-self-hosted") == _id("gemma-4-31b-it")
+
+
+def test_a_priced_model_whose_only_score_is_joined_is_judged_by_its_age() -> None:
+    """The second dry run's finding: GPT-4 (2023) came in when a join gave its price its only score."""
+    conn = _conn(["Zeta 9 Nova (BF16)"], prices=["acme/zeta-9-nova"])
+    conn.execute("UPDATE name_history SET first_seen = NULL")
+    conn.commit()
+    report = reconcile(conn, today=TODAY)
+    assert _model_of(conn, "Zeta 9 Nova (BF16)") is None
+    assert "backlog" in dict(report.drop_reasons)["Zeta 9 Nova (BF16)"]
+
+
+def test_one_size_spelled_several_ways_by_price_sources_is_still_one_size() -> None:
+    """The second dry run's Nemotron 3 Ultra: hosts price `-550b`, `-550b-a55b` and `NVIDIA-...-550B-A55B`."""
+    conn = _conn(["Nemotron 3 Ultra", "NVIDIA-Nemotron-3-Ultra-550B-A55B (NVFP4)"],
+                 prices=["hyperbolic/nemotron-3-ultra-550b-a55b", "kyma/nemotron-3-ultra-550b",
+                         "deepinfra/nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B"])
+    reconcile(conn, today=TODAY)
+    assert _model_of(conn, "Nemotron 3 Ultra") == _model_of(conn, "NVIDIA-Nemotron-3-Ultra-550B-A55B (NVFP4)")
+    assert _model_of(conn, "Nemotron 3 Ultra") is not None
