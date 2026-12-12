@@ -99,7 +99,11 @@ when the release ships no runnable surface at all.
 ## A hotfix — one fix after a release
 
 `/fix-issue`, then the deploy gate's deltas (the Security-Reviewer and the Tester on `<reviewed
-head>..HEAD`), then §2 and §3 above on the deployed build. A fixpack (`docs/fixpack.template.md`) is
+head>..HEAD`), owed for every change the deploy gate counts as code, and `make deploy-check` says which:
+docs, records, and a test file that `docs/security-invariants.md` does not cite and no cited test imports
+re-open no verdict; `scripts/`, `.claude/`, a test support file (conftest, helper, fixture) and a policy test
+stay code, and an unreadable register makes every test code (D-257 clauses 1-2). Then §2 and §3 above on the
+deployed build. A fixpack (`docs/fixpack.template.md`) is
 for more than one fix shipped together, or a fix on a HIGH path — not for one ordinary fix.
 
 ## If the deploy fails

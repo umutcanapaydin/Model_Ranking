@@ -7,7 +7,7 @@ description: "Security review at the moments the process computes — heavy once
 
 > **Three moments:**
 > 1. **The milestone or the slice.** Heavy mode: once per milestone, on the plan's last wave (`/close-wave` step 4), over the whole milestone, starting from the security signals `make review-need` prints for that range — declared HIGH paths, sensitive path names, a new parser of untrusted input. Verdict: `docs/reviews/m{N}-security.md`; `make wave-check` and `closure_check.py` require it. Light mode: a fix (`/fix-issue`) or an enhancement that touches the brief's declared HIGH paths (`make review-need` says `security`); its other signals — sensitive names, new parsers — are yours at the release review. Verdict: `docs/reviews/fix-issue-<n>-security.md` or `docs/reviews/enhancement-<slug>-security.md`.
-> 2. **Before any deploy** — the delta from the last reviewed head to HEAD. The deploy gate (`scripts/deploy_gate.py`, run by the Bash guard on the brief's `Deploy commands:`) refuses the deploy until this verdict names a `**Reviewed head:**` with no code changed since.
+> 2. **Before any deploy** — the delta from the last reviewed head to HEAD, owed for every change the deploy gate counts as code (`make deploy-check` says which): docs, records, and a test file that `docs/security-invariants.md` does not cite and no cited test imports re-open no verdict; `scripts/`, `.claude/`, a test support file and a policy test stay code (D-257 clauses 1-2). The deploy gate (`scripts/deploy_gate.py`, run by the Bash guard on the brief's `Deploy commands:`) refuses the deploy until this verdict names a `**Reviewed head:**` with no code changed since.
 > 3. **The whole release** at Stage 5.1, BLOCKING before the 5.2 deploy step — the combined surface at once.
 >
 > Security only: the Code-Reviewer covered code correctness, the milestone Tester test completeness. Walk `docs/security-baseline.md` and the control-class fail directions. No moment here is a judgment call: D-005 says why.
@@ -132,7 +132,8 @@ PASS | MINOR | BLOCKING
 
 Every BLOCKING, MINOR and queued-risk bullet starts with its id (`**B1**`, `**M1**`, `**R1**`); the wave
 checklist's findings table (`make wave-check`) or a fix's or enhancement's PR body (`make findings-check`)
-says what happened to each.
+says what happened to each. Severity (D-257 clause 4): a finding a user can see is at least MEDIUM; a LOW one no
+user can see may be a `docs/later.md` row, a BLOCKING one never.
 Nothing to report → `- none`.
 
 ---

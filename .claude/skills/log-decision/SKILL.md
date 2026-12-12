@@ -1,8 +1,10 @@
 ---
 name: log-decision
-description: Use the moment a non-trivial choice is made under uncertainty — a trade-off, a library, a boundary, an exception to a rule, a deliberate deferral, or retiring a control. Appends an ADR; a reversal supersedes, never edits.
+description: Use the moment a decision that is expensive to reverse is made — a data source, a licence, the architecture, the release or version policy, or relaxing or retiring a control (D-257). Any other choice goes in its PR's description. Appends an ADR; a reversal supersedes, never edits.
 ---
 
+0. **Is it expensive to reverse?** A data source, a licence, the architecture, the release or version
+   policy, or relaxing a control (D-257 clause 3). No → write it in the PR's description and stop.
 1. `make next-adr` prints the next ID — never read `docs/decisions.md` for it. **Project ADRs start
    at D-100** (D-001..D-099 is the universal band); while D-100 is still the `<First project
    decision>` placeholder, the first decision fills it. Read only the ADRs this one touches.

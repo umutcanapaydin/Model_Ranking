@@ -47,7 +47,8 @@ def test_a_facts_name_longer_than_any_boards_is_not_kept() -> None:
 
 
 def test_the_patterns_stay_fast_on_a_long_run_of_blanks() -> None:
-    """The bound is the fix; the patterns are made linear too, so a caller that skips it is not the night."""
+    """The possessive patterns end the cubic case; they are still quadratic on a run of blanks (release-security M34,
+    a `docs/later.md` row), which this length stays far inside."""
     text = "Zeta" + " " * 3000 + "Orb"
     start = time.monotonic()
     registry._undated(text, "zeta-orb")
