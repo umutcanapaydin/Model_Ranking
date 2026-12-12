@@ -931,7 +931,8 @@ def claude_word_order(name: str) -> str:
 
 
 #: D-258 clause 3: the date a board writes after a joined release's name -- ` (2411)`, `-2506`, ` (2025-08-13)`.
-_SPELLED_DATE_TAIL = re.compile(r"[\s\-_]*\(?\s*(?:20\d{2}-\d{2}-\d{2}|\d{8}|\d{6}|\d{4})(?:-rc\d+)?\s*\)?\s*\Z")
+#: Possessive (`*+`): a run of blanks is read once, never re-split (#642's security review, M1).
+_SPELLED_DATE_TAIL = re.compile(r"[\s\-_]*+\(?\s*+(?:20\d{2}-\d{2}-\d{2}|\d{8}|\d{6}|\d{4})(?:-rc\d+)?\s*+\)?\s*+\Z")
 
 
 def _undated(written: str, model_id: str) -> str:
@@ -1214,11 +1215,11 @@ def _join_tails(conn: sqlite3.Connection, pending: _Pending, curated: set[str]) 
 #: priced size. Otherwise the pair is a possible duplicate, listed and never joined.
 _QUANT_WORD = r"(?:nv|mx)?fp(?:4|8|16)|bf16|int[48]|awq|gptq|gguf|w4a16|w8a8"
 _HOST_WORD = r"together|fireworks|fw|self-hosted"
-_QUANT_BRACKET = re.compile(rf"\s*\(\s*(?:{_QUANT_WORD})\s*\)", re.IGNORECASE)
-_AFFIX_WORD = re.compile(rf"[-_\s]+(?:{_QUANT_WORD}|{_HOST_WORD})(?=[-_\s(]|\Z)", re.IGNORECASE)
-_HOST_HEAD = re.compile(rf"\A(?:{_HOST_WORD})[-_\s/]+", re.IGNORECASE)
-_SIZE_WORD = re.compile(r"[-_\s]+\d+(?:\.\d+)?[bm](?:[-_\s]+a\d+(?:\.\d+)?b)?(?=[-_\s(]|\Z)", re.IGNORECASE)
-_HEAD_WORD = re.compile(r"\A([A-Za-z][A-Za-z0-9]*)[-_\s]+(?=\S)")
+_QUANT_BRACKET = re.compile(rf"\s*+\(\s*+(?:{_QUANT_WORD})\s*+\)", re.IGNORECASE)
+_AFFIX_WORD = re.compile(rf"[-_\s]++(?:{_QUANT_WORD}|{_HOST_WORD})(?=[-_\s(]|\Z)", re.IGNORECASE)
+_HOST_HEAD = re.compile(rf"\A(?:{_HOST_WORD})[-_\s/]++", re.IGNORECASE)
+_SIZE_WORD = re.compile(r"[-_\s]++\d++(?:\.\d+)?[bm](?:[-_\s]++a\d+(?:\.\d+)?b)?(?=[-_\s(]|\Z)", re.IGNORECASE)
+_HEAD_WORD = re.compile(r"\A([A-Za-z][A-Za-z0-9]*+)[-_\s]++(?=\S)")
 #: A maker's other name for its own models, a named entry with its reason (AGENTS.md 3.5): the one brand pair a
 #: board spells both ways. Adding a pair here is a curation decision, made with the maker's own page.
 BRAND_NAMES: dict[str, tuple[str, str]] = {

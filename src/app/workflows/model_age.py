@@ -36,6 +36,11 @@ ROUTER = "router"
 ROUTER_FAMILY = re.compile(r"(?:\A|-)(?:router|auto)(?:-|\Z)")
 
 
+#: The longest name a source's fact is kept under: about twice the longest a board carried on 2026-12-11 (76
+#: characters). A longer one names no product a board ranks.
+MAX_NAME_CHARS = 160
+
+
 @dataclass(frozen=True)
 class FactRow:
     raw_name: str
@@ -59,7 +64,7 @@ def merged(rows: Iterable[FactRow]) -> list[FactRow]:
     by_name: dict[str, FactRow] = {}
     for row in rows:
         name = row.raw_name.strip()
-        if not name:
+        if not name or len(name) > MAX_NAME_CHARS:
             continue
         old = by_name.get(name)
         if old is None:
@@ -116,7 +121,8 @@ def record_names(conn: sqlite3.Connection, live: Path | None, today: dt.date) ->
 
 def _carry(conn: sqlite3.Connection, live: Path | None) -> bool:
     """Copy the live artifact's `name_history`. False when there is none to copy: no live artifact, one older than
-    the table, or one that cannot be read -- each read as the first night, never as an empty history."""
+    the table, one that cannot be read, or an empty table -- each read as the first night, never as a history in
+    which every name is new."""
     if live is None or not Path(live).is_file():
         return False
     try:
@@ -132,6 +138,9 @@ def _carry(conn: sqlite3.Connection, live: Path | None) -> bool:
     finally:
         with contextlib.suppress(sqlite3.Error):
             source.close()
+    if not rows:
+        # #642's security review, M2: an empty history dated every board name tonight and admitted the backlog.
+        return False
     with conn:
         conn.executemany("INSERT OR IGNORE INTO name_history (raw_name, first_seen) VALUES (?, ?)",
                          [(name, calendar_date(first)) for name, first in rows])

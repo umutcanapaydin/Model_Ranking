@@ -1,8 +1,8 @@
 """#642's Security-Reviewer verdict (`docs/reviews/enhancement-issue-642-score-only-models-security.md`, MINOR):
 
 - M1: a board name of a few kilobytes of blanks made two of the registry's patterns run for minutes (cubic, then
-  quadratic), so one hostile name could cost a night's build. A name longer than any product's is dropped with its
-  reason before a pattern reads it.
+  quadratic), so one hostile name could cost a night's build. The patterns read a run of blanks once (possessive);
+  the name is still read and bounded as INV-58 holds, never dropped for its length.
 - M2: a live artifact whose `name_history` exists but is empty dated every board name tonight, admitting the whole
   backlog: an empty history is the first night, as an unreadable one is.
 - M3: the public artifact's derivation cleaned a left-out source's rows from a hand-kept list of tables, and
@@ -23,7 +23,7 @@ from app.workflows.schema import connect
 TODAY = dt.date(2026, 12, 12)
 
 
-def test_a_name_of_kilobytes_of_blanks_is_dropped_in_well_under_a_second() -> None:
+def test_a_name_of_kilobytes_of_blanks_is_read_in_well_under_a_second() -> None:
     hostile = "Zeta" + " " * 6000 + "Orb"
     conn = connect(":memory:")
     conn.execute("INSERT INTO pricing (alias, input_per_m, output_per_m, source, source_url, observed_at) "
@@ -35,14 +35,15 @@ def test_a_name_of_kilobytes_of_blanks_is_dropped_in_well_under_a_second() -> No
         conn.execute("INSERT INTO name_history VALUES (?, ?)", (name, TODAY.isoformat()))
     conn.commit()
     start = time.monotonic()
-    report = reconcile(conn, today=TODAY)
+    reconcile(conn, today=TODAY)
     assert time.monotonic() - start < 2.0
-    assert "characters" in dict(report.drop_reasons)[hostile]
+    assert all(len(display) <= 64 for (display,) in conn.execute("SELECT display FROM models"))
 
 
-def test_the_longest_name_a_board_carries_today_is_far_inside_the_bound() -> None:
-    """76 characters on 2026-12-11 (`EPAM AI/Run Developer Agent v20241212 + Anthopic Claude 3.5 Sonnet`)."""
-    assert registry.MAX_NAME_CHARS >= 2 * 76
+def test_a_facts_name_longer_than_any_boards_is_not_kept() -> None:
+    """76 characters is the longest board name on 2026-12-11 (`EPAM AI/Run Developer Agent v20241212 + ...`)."""
+    assert model_age.MAX_NAME_CHARS >= 2 * 76
+    assert model_age.merged([model_age.FactRow("z" * (model_age.MAX_NAME_CHARS + 1), "2026-01-01", None)]) == []
 
 
 def test_the_patterns_stay_fast_on_a_long_run_of_blanks() -> None:
