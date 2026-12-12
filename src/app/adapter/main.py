@@ -68,6 +68,7 @@ from app.workflows.recommend import (
     round_score,
     secondary_age_days,
 )
+from app.workflows.registry import score_only_models
 from app.workflows.schema import open_readonly as schema_open_readonly
 from app.workflows.serialize import recommendation_json
 from app.workflows.serving_bounds import (
@@ -491,6 +492,31 @@ def _database_unusable(db: Path) -> str | None:
         _UNUSABLE_MEMO.clear()
     _UNUSABLE_MEMO[key] = verdict
     return verdict
+
+
+#: (artifact key) -> its score-only count: `/health` is probed every few seconds, and the artifact changes nightly.
+_SCORE_ONLY_MEMO: dict[object, int] = {}
+
+
+def _score_only_count(db: Path) -> int | None:
+    """The served artifact's score-only models (D-258 clause 5), or None when it cannot be read: `/health`'s
+    `status` never depends on it."""
+    key = _artifact_key(db)
+    if key is not None and key in _SCORE_ONLY_MEMO:
+        return _SCORE_ONLY_MEMO[key]
+    try:
+        conn = open_readonly(db)
+        try:
+            count = len(score_only_models(conn))
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return None
+    if key is not None:
+        if len(_SCORE_ONLY_MEMO) > 4:
+            _SCORE_ONLY_MEMO.clear()
+        _SCORE_ONLY_MEMO[key] = count
+    return count
 
 
 def _probe_database(db: Path) -> str | None:
@@ -1410,6 +1436,9 @@ def health() -> dict[str, str]:
         "build": APP_BUILD,
         "evidence": "servable" if problem is None else "unavailable",
     }
+    # D-258 clause 5 (#642), additive: how many models the served artifact names from a score alone.
+    if path is not None and problem is None and (count := _score_only_count(path)) is not None:
+        body["score_only"] = str(count)
     # D-154, additive: with no button and no screen (D-151), this and the log are the only places a
     # failed night shows. `refresh_last` is the refresh's OWN record, not this process's memory.
     schedule = _NIGHTLY.get("schedule")

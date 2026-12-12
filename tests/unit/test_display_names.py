@@ -140,13 +140,31 @@ def test_every_model_the_artifact_serves_is_named_by_this_code_as_a_product() ->
         conn.execute("DELETE FROM models")
         registry.reconcile(conn)
         served = conn.execute("SELECT id, display FROM models").fetchall()
+        # D-258 (#642): a model no rule names is served under a board's own spelling, lower case or not, when it
+        # came in by D-258 -- with no price, or holding a dated release joined to it (its date dropped) -- the
+        # owner's ruling: "shown under the name its source gives".
+        priced = {row[0] for row in conn.execute("SELECT DISTINCT model_id FROM pricing WHERE model_id IS NOT NULL")}
+        board_spelled: set[tuple[str, str]] = set()
+        joined: set[str] = set()
+        for model_id, raw_name in conn.execute("SELECT DISTINCT model_id, raw_name FROM scores WHERE model_id IS NOT NULL"):
+            written = registry.resolve_effort(registry.split_harness(raw_name)[1]).model_name.rsplit("/", 1)[-1]
+            # An effort the name carries is no part of it, as `_derived_display` reads it (`_xhigh`, `(high)`).
+            written = registry._PAREN_EFFORT.sub("", registry._UNDERSCORE_EFFORT.sub("", written)).strip()
+            board_spelled |= {(model_id, written), (model_id, registry._SPELLED_DATE_TAIL.sub("", written))}
+            own = registry.derive_identity(written)
+            if own is not None and own.model_id != model_id:
+                joined.add(model_id)
     finally:
         source.close()
         conn.close()
     assert len(served) > 100, "the artifact named almost nothing: the check would prove nothing"
     raw_ids, lower_case, misordered = [], [], []
     for model_id, name in served:
-        if name == model_id and model_id not in SPELLED_AS_THEIR_ID:
+        curated = model_id in {rule.canonical_id for rule in registry.MODEL_RULES}
+        by_d258 = not curated and (model_id not in priced or model_id in joined)
+        if by_d258 and model_id not in registry.DISPLAY_NAMES and (model_id, name) in board_spelled:
+            pass  # D-258 clause 2: a score-only model's name is its board's
+        elif name == model_id and model_id not in SPELLED_AS_THEIR_ID:
             raw_ids.append(model_id)
         elif name == name.lower() and model_id not in SPELLED_AS_THEIR_ID | set(registry.DISPLAY_NAMES):
             # #112's remainder: the id with its dashes back is no name. A table name is ruled with its

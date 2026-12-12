@@ -7,9 +7,9 @@ average two scales, whatever a later change tries (D-105, D-167 clause 2).
 
 A board is a source: every source holds exactly one benchmark under one metric (measured on the
 2026-09-25 candidate, and refused here if that ever stops being true). The models that stand on it
-are the ones the engine can rank: reconciled AND priced, the population every surface ranks
-(REQ-EVI-002); on the board of a surface ranked on quality only, reconciled, with no price (D-218
-clause 1, #378). Effort follows D-112, as every surface does: a board a surface ranks at one effort
+are every reconciled model, priced or not (D-258 clause 4, #642): a model with no price stands on a priced
+board too, and is listed apart in `unpriced_models` (D-218 clause 1's field), so every `models` entry keeps its
+price. A budget pick still ranks only priced models (`recommend.py`). Effort follows D-112, as every surface does: a board a surface ranks at one effort
 (`ranking_effort`) stands at that effort; any other board stands on each model's best evidence, and
 every standing says which effort its evidence was run at, so the phone can disclose an unequal
 comparison (M17-W4 review B1).
@@ -17,7 +17,6 @@ comparison (M17-W4 review B1).
 
 from __future__ import annotations
 
-import json
 import sqlite3
 from dataclasses import dataclass
 from typing import Any
@@ -38,21 +37,15 @@ from app.workflows.rank import (
 #: D-249: `minutes` (METR's time horizon) left with METR; a row still carrying it is refused, never ranked.
 HIGHER_IS_BETTER = frozenset({"elo", "ips", "% correct", "% resolved", "% pass_rate_2", "ECI"})
 
-# Every rankable row, with what picking a model's evidence row needs. A row of a priced board needs
-# its model's price median; a row of a quality-only surface's board needs none (D-218 clause 1).
+# Every row of a registered model. A priced board's row once needed its model's price median, which hid every
+# model registered from its score alone (D-258 clause 4, #642); a price decides `models` against
+# `unpriced_models` below, never whether a row stands.
 _ROWS = """
     SELECT s.source, s.benchmark, s.metric, s.model_id, s.score, s.effort, s.run_date, s.observed_at,
            s.harness, s.raw_name
     FROM scores s
     JOIN models m ON m.id = s.model_id
-    LEFT JOIN px_median p ON p.model_id = s.model_id
-    WHERE p.model_id IS NOT NULL OR s.source IN (SELECT value FROM json_each(?))
 """
-
-
-def _unpriced_boards() -> list[str]:
-    """The boards of the surfaces ranked on quality only (D-218 clause 1, #378)."""
-    return sorted(spec.primary_source for spec in CATEGORIES.values() if not spec.priced)
 
 
 @dataclass(frozen=True)
@@ -100,7 +93,7 @@ def board_standings(conn: sqlite3.Connection) -> dict[str, Any]:
     policies = _policies()
     grouped: dict[str, dict[str, list[_Row]]] = {}
     shape: dict[str, tuple[str, str]] = {}
-    for raw in conn.execute(_ROWS, (json.dumps(_unpriced_boards()),)):
+    for raw in conn.execute(_ROWS):
         row = _Row(*raw)
         if row.metric not in HIGHER_IS_BETTER:
             msg = f"{row.source}: metric {row.metric!r} has no declared direction; add it to HIGHER_IS_BETTER"

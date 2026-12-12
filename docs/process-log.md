@@ -2093,3 +2093,10 @@ taken out, and its failures as the ones to avoid; a search of the decisions woul
 - The Security-Reviewer read the patch: MINOR (M1: the delta wording was looser than `change_class`; M2: the report rule lost "every red check"), then PASS on the rebuilt patch.
 - `.claude/` is code to the deploy gate, so both deploy deltas run on this branch after the apply, before the merge; otherwise every night's deploy stops.
 - Lesson: a prose rule that describes a gate must say what the gate does, not what the ADR meant; let the gate's own check (`make deploy-check`) decide in the text.
+
+## 2026-12-12 · enhancement/issue-642-score-only-models — a new model reaches the app with no rule and no price (D-258)
+- #642: a model no curated rule matched registered only with a price AND a score (D-157 clause 2), so 435 models with scores dropped silently, new releases among them; a priced board also hid an unpriced model's rows.
+- D-258: a rule-less model registers from a score alone when it is young: a release date from Epoch's `model_metadata.csv` or models.dev within 365 days, or, undated, every board name first seen after the backlog night (`name_history`, carried from the live artifact). Non-models stay out by the sources' flags and four name words; date, version, quantization, host, maker and single-size affixes join; unpriced rows stand on priced boards in `unpriced_models`; every dropped name carries its reason.
+- The first dry run (2026-11-30 state) added 213 models; the owner refused it: the row-date window admitted Vicuna (Arena dates every row with its board's publish date), non-models, and affixed duplicates. The second, on 2026-12-11's data, added 18, none released before 2025-12; the owner accepted it.
+- `relinked` relaxes the board guards for a row that gains its link (watch-list row). #644 (filelock advisories that refused every push) fixed here; #645 (Arena first-listing dates, name_history durability) and #646 (models.dev dropped ai21) filed.
+- Lesson: a date on a row is the board's date, not the model's. Before a rule reads a date as an age, check what the source stamps it with on an old entry.
