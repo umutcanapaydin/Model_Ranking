@@ -22,12 +22,13 @@ from app.clients.epoch import (
 from app.clients.epoch import validate_last_verified
 from app.clients.litellm import parse_pricing
 from app.clients.livebench import parse_livebench
-from app.clients.models_dev import parse_models_dev
+from app.clients.models_dev import parse_facts, parse_models_dev
 from app.clients.osworld import parse_osworld
 from app.clients.protocols import RawSource, SourceError
 from app.clients.simplebench import parse_simplebench
 from app.clients.swebench import parse_verified
 from app.clients.terminalbench import parse_terminalbench_4
+from app.workflows.model_age import store_facts
 from app.workflows.registry import resolve_effort
 from app.workflows.run_records import RunContext as RunContext
 from app.workflows.run_records import SourceReport as SourceReport
@@ -78,9 +79,12 @@ def ingest_litellm(conn: sqlite3.Connection, source: RawSource, run: RunContext)
 
 
 def ingest_models_dev(conn: sqlite3.Connection, source: RawSource, run: RunContext) -> SourceReport:
-    """Fetch + parse the models.dev makers' prices (REQ-ING-005/-004, D-194)."""
-    rows, skipped = parse_models_dev(source.fetch_raw(), source=source.name, source_url=source.url)
+    """Fetch + parse the models.dev makers' prices (REQ-ING-005/-004, D-194), and every entry's release facts."""
+    raw = source.fetch_raw()
+    rows, skipped = parse_models_dev(raw, source=source.name, source_url=source.url)
     _store_pricing(conn, source.name, rows, run)
+    # D-258 (#642): the same catalogue dates releases and flags routers for the score-only rule.
+    store_facts(conn, parse_facts(raw), source=source.name, source_url=source.url, observed_at=run.observed_at)
     report = SourceReport(source=source.name, stored=len(rows), skipped=skipped)
     run.reports.append(report)
     return report

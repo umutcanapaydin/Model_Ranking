@@ -38,6 +38,8 @@ _REMOVE = {
     # Each model's accessibility names its source as well (the W5 Tester's M3); a test holds that
     # every table with a `source` column is here.
     "access": "DELETE FROM access WHERE source IN (SELECT value FROM json_each(?))",
+    # D-258 (#642): what a source says of a model's age and kind names its source too (the review's M3).
+    "model_facts": "DELETE FROM model_facts WHERE source IN (SELECT value FROM json_each(?))",
 }
 #: What else the public artifact does not carry: the vendor subscription plans, which `/v1` never
 #: serves and one vendor's terms keep from public display (the M19-W5 review's M2).
@@ -55,11 +57,17 @@ _COPIES_OF = {
 #: why. #376 (D-215): LiteLLM's copies of OpenRouter's prices are stale since D-194; the ingest drops them,
 #: and an artifact an older release built still holds them.
 RETIRED_COPIES: dict[str, str] = {"openrouter": "stale since D-194, removed by D-215 (#376)"}
-_SURVIVORS = (
-    "SELECT (SELECT count(*) FROM scores WHERE source IN (SELECT value FROM json_each(?)))"
-    " + (SELECT count(*) FROM pricing WHERE source IN (SELECT value FROM json_each(?)))"
-    " + (SELECT count(*) FROM access WHERE source IN (SELECT value FROM json_each(?)))"
-)
+
+
+def _survivors(conn: sqlite3.Connection, sources: str) -> int:
+    """The rows of `sources` left in ANY table with a `source` column (#642's security review, M3): derived from
+    the artifact's own schema, so a table `_REMOVE` misses is counted, never passed over."""
+    tables = [name for (name,) in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+              if "source" in {row[1] for row in conn.execute(f"PRAGMA table_info({name})")}]
+    if not tables:
+        raise ValueError("no table names a source: the survivor check would grade nothing")
+    return sum(conn.execute(f"SELECT count(*) FROM {name} WHERE source IN (SELECT value FROM json_each(?))",  # noqa: S608
+                            (sources,)).fetchone()[0] for name in tables)
 
 
 def derive(source: Path, target: Path) -> dict[str, int]:
@@ -93,7 +101,7 @@ def derive(source: Path, target: Path) -> dict[str, int]:
                     removed[f"{what}_removed"] = conn.execute(statement).rowcount
             if build_price_medians(conn) <= 0:
                 raise ValueError("no prices are left to rank by: the public artifact would answer nothing")
-            left = conn.execute(_SURVIVORS, (sources, sources, sources)).fetchone()[0]
+            left = _survivors(conn, sources)
             # #205: a left-out or retired source's copies under another source survive a missed delete too.
             left += sum(conn.execute(count).fetchone()[0] for source_name, (_what, _delete, count)
                         in _COPIES_OF.items() if source_name in copied)

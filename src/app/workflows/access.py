@@ -17,6 +17,7 @@ import sqlite3
 from dataclasses import dataclass
 
 from app.workflows.access_served import served as served
+from app.workflows.model_age import UNRELEASED, FactRow, calendar_date
 from app.workflows.registry import canonicalize_with_reason, derive_identity, resolve_effort
 from app.workflows.run_records import SourceError
 
@@ -60,6 +61,20 @@ def parse_metadata(text: str) -> tuple[list[AccessRow], int]:
             continue
         rows.append(AccessRow(name, value))
     return rows, skipped
+
+
+def parse_facts(text: str) -> list[FactRow]:
+    """D-258 (#642): each model's release date (the file's `date`) and whether Epoch marks it `Unreleased`, under
+    its `model_version` and its `display_name`. A file with no `date` column dates nothing; the accessibility
+    flag still holds."""
+    rows: list[FactRow] = []
+    for record in csv.DictReader(io.StringIO(text)):
+        released = calendar_date(record.get("date"))
+        flag = UNRELEASED if (record.get("accessibility") or "").strip() == "Unreleased" else None
+        for name in {(record.get("model_version") or "").strip(), (record.get("display_name") or "").strip()}:
+            if name:
+                rows.append(FactRow(name, released, flag))
+    return rows
 
 
 def store(conn: sqlite3.Connection, rows: list[AccessRow], *, source: str, source_url: str,

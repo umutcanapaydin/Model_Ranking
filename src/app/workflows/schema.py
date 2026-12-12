@@ -67,6 +67,24 @@ CREATE TABLE IF NOT EXISTS scores (
     observed_at TEXT NOT NULL,
     UNIQUE (raw_name, benchmark, metric, harness, effort, source)
 );
+-- D-258 (#642): what a source says of a model's age and kind, keyed by the source's own name as `access`
+-- is: its release date, and a flag the source sets ('unreleased', 'router'). Epoch's model_metadata.csv
+-- and models.dev write it; the registry reads it when a model would register from a score alone.
+CREATE TABLE IF NOT EXISTS model_facts (
+    raw_name    TEXT NOT NULL,
+    released    TEXT,                 -- a calendar date, or NULL when the source gives none
+    flag        TEXT CHECK (flag IS NULL OR flag IN ('unreleased', 'router')),
+    source      TEXT NOT NULL,
+    source_url  TEXT NOT NULL,
+    observed_at TEXT NOT NULL,
+    UNIQUE (raw_name, source)
+);
+-- D-258 (#642): the night each board name was first seen, carried from the live artifact night to night.
+-- A name already on a board on the first night this table existed has first_seen NULL: its age is unknown.
+CREATE TABLE IF NOT EXISTS name_history (
+    raw_name   TEXT PRIMARY KEY,
+    first_seen TEXT
+);
 CREATE INDEX IF NOT EXISTS idx_pricing_model ON pricing (model_id);
 CREATE INDEX IF NOT EXISTS idx_scores_model  ON scores  (model_id);
 CREATE TABLE IF NOT EXISTS px_median (
@@ -449,7 +467,7 @@ def reset_source(conn: sqlite3.Connection, table: str, source: str) -> None:
     ``table`` is validated against the schema's own table list — never
     interpolated from user input.
     """
-    if table not in ("pricing", "scores", "access"):
+    if table not in ("pricing", "scores", "access", "model_facts"):
         msg = f"reset_source: unknown table {table!r}"
         raise ValueError(msg)
     conn.execute(f"DELETE FROM {table} WHERE source = ?", (source,))  # noqa: S608
