@@ -2763,7 +2763,7 @@ M30 in_force always on, `any` including the tree, `any` base instead of all (sur
 ### Acceptance criteria (D-258 clauses, as amended 2026-12-11) mapped to citing tests
 
 - Clause 1, the window and the age (release date, else first night; the backlog stays out): `tests/unit/test_model_age_642.py:154` (`test_the_row_must_still_be_recent`), `:109` (tomorrow's model, dated by no source, gets in), the first-night and backlog cases in the same file, `test_score_only_models_642.py:102` (backlog) and `:109` (edge of the window); the upper bound mine: `test_score_only_tester_642.py::test_a_row_dated_a_day_ahead_is_in_the_window_two_days_ahead_is_not`.
-- Clause 2 (non-models stay out: internal/experimental/prerelease/fallback words, `unreleased` and `router` flags): `test_model_age_642.py` parametrized (`:164`, `:174`), `test_score_only_models_642.py` (`test_an_id_with_no_letter_is_no_model`). GREEN.
+- Clause 2 (non-models stay out: internal/experimental/prerelease/fallback words, `unreleased` and `router` flags): `test_model_age_642.py` parametrized (`:167`, `:175`), `test_score_only_models_642.py` (`test_an_id_with_no_letter_is_no_model`). GREEN.
 - Clause 3 (date, version, quantized, hosted and maker-prefixed joins; an affixed name apart): `test_tail_joins_642.py`, `test_affix_joins_642.py`. GREEN.
 - Clause 4 (unpriced rows kept on priced boards, listed in `unpriced_models`, never in `models`): `test_unpriced_rows_642.py`, `test_board_standings.py` (rewritten), `test_display_names.py`. GREEN.
 - Clause 5 (disclosure: every dropped name with its reason, score-only and duplicates in the build report; `/health` `score_only`): `test_disclosure_642.py`. GREEN.
@@ -2797,4 +2797,4 @@ SURVIVED, closed by my tests (red under the fault, green after): **the window's 
 
 ### Tests added this review
 
-`tests/unit/test_score_only_tester_642.py` (commit `d2d357d`): `test_a_row_dated_a_day_ahead_is_in_the_window_two_days_ahead_is_not` (D-258 clause 1), `test_the_night_judges_rows_that_gain_their_links_as_the_rows_they_were` (D-258 clause 6, through `refresh()`). Each RED against its fault above, GREEN on `b472dd5`'s source. ruff and mypy clean on the file.
+`tests/unit/test_score_only_tester_642.py` (commit `d2d357d`): `test_a_row_dated_a_day_ahead_is_in_the_window_two_days_ahead_is_not` (D-258 clause 1), `test_the_night_judges_rows_that_gain_their_links_as_the_rows_they_were` (D-258 clause 6, through `refresh()`). Each RED against its fault above, GREEN on `b472dd5`'s source. ruff clean on the file (mypy reports only the untyped-import noise a lone-file run gives; `make typecheck` covers `src`).
