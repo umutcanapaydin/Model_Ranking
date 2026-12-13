@@ -18,6 +18,9 @@ Client-free: the serving process imports this module, so it imports nothing from
 
 from __future__ import annotations
 
+import datetime as dt
+from dataclasses import dataclass
+
 #: surface -> its family, the primary board first (`categories.CATEGORIES[surface].primary_source`).
 FAMILIES: dict[str, tuple[str, ...]] = {
     "coding": ("swebench", "epoch_swe_bench_verified", "aider", "arena_text_coding"),
@@ -102,3 +105,42 @@ OUTSIDE_FAMILIES: dict[str, str] = {
     "arena_vision_homework": _VISION_FACET,
     "arena_vision_humor": _VISION_FACET,
 }
+
+
+#: #649 (the owner's rule, 2026-12-14; D-259): how many whole days a family's primary board's newest evidence may be
+#: old before a fresher board of its family leads in its place. The same line the phone draws under a combined list
+#: (`freshForDays`, D-188 clause 4).
+PRIMARY_FRESH_DAYS = 90
+
+
+@dataclass(frozen=True)
+class LedFamily:
+    """A family as it is served: its boards in order, the leading one first, and the primary board that gave way to
+    a fresher one and stands second, labelled as old data (`None` when the primary leads)."""
+
+    boards: tuple[str, ...]
+    stale_primary: str | None
+
+
+def _age(evidence: str | None, today: dt.date) -> int | None:
+    """Whole days from a board's newest evidence to `today`; `None` for an undated or unreadable date."""
+    try:
+        return (today - dt.date.fromisoformat(str(evidence)[:10])).days if evidence else None
+    except ValueError:
+        return None
+
+
+def led_family(family: tuple[str, ...], evidence: dict[str, str | None], today: dt.date) -> LedFamily:
+    """D-259 (#649): a primary board whose newest evidence is more than `PRIMARY_FRESH_DAYS` old gives way to the
+    first board of its family, in the family's order, whose evidence is within them; the primary then stands second.
+    An undated primary is not judged (its age is unknown, not old), and an undated, future-dated or old board never
+    leads. With no such board, the family is served as declared."""
+    primary, *rest = family
+    age = _age(evidence.get(primary), today)
+    if age is None or age <= PRIMARY_FRESH_DAYS:
+        return LedFamily(tuple(family), None)
+    for board in rest:
+        board_age = _age(evidence.get(board), today)
+        if board_age is not None and 0 <= board_age <= PRIMARY_FRESH_DAYS:
+            return LedFamily((board, primary, *(b for b in rest if b != board)), primary)
+    return LedFamily(tuple(family), None)
