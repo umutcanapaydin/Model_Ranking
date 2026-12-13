@@ -105,3 +105,37 @@ def test_the_categories_lead_coding_with_its_fresh_board_and_label_the_stale_pri
     # A surface whose primary is not old keeps its family and labels nothing.
     assert served["assistant"]["boards"] == list(families.FAMILIES["assistant"])
     assert served["assistant"]["stale_primary"] is None
+
+
+def test_a_fresh_board_at_exactly_the_constant_leads() -> None:
+    """The boundary is inclusive on the board's side as on the primary's: 90 days old is still fresh."""
+    dates = {"fab_primary": _days_ago(150), "fab_stale_second": _days_ago(200), "fab_fresh_third": _days_ago(90)}
+    led = families.led_family(FABRICATED, dates, TODAY)
+    assert led.boards == ("fab_fresh_third", "fab_primary", "fab_stale_second")
+    assert led.stale_primary == "fab_primary"
+
+
+def test_the_categories_judge_age_against_the_artifacts_anchor_not_the_wall_clock(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The seeded artifact's newest `observed_at` is 2026-08-16 (D-259 clause 1): a board dated 2026-08-01 is 15 days
+    old against it, whatever day the suite runs, and `swebench` (2026-02-26, 171 days) gives way to it."""
+    from app.adapter import main as adapter
+    from app.workflows.schema import connect
+
+    from .test_api_v1 import _seeded_db
+
+    db = tmp_path / "pipeline.db"
+    _seeded_db(db)
+    conn = connect(str(db))
+    model = conn.execute("SELECT model_id FROM scores WHERE source = 'swebench' AND model_id IS NOT NULL").fetchone()[0]
+    conn.execute(
+        "INSERT INTO scores (raw_name, model_id, benchmark, metric, score, harness, effort, run_date, source, "
+        "source_url, observed_at) VALUES ('fresh', ?, 'Arena text (coding)', 'elo', 1500, 'none', 'unspecified', "
+        "'2026-08-01', 'arena_text_coding', 'https://example.test', '2026-08-16T00:00:00+00:00')", (model,))
+    conn.commit()
+    conn.close()
+    monkeypatch.setenv("MODEL_RANKING_DB", str(db))
+    coding = {c["id"]: c for c in TestClient(adapter.app).get("/v1/categories").json()["categories"]}["coding"]
+    assert coding["primary_board"] == "arena_text_coding"
+    assert coding["stale_primary"] == "swebench"
