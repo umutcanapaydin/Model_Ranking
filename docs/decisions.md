@@ -4635,6 +4635,8 @@ for the best model (M20-W5, `docs/research/m20-w5-family-probe.md` §4; the M20 
 
 **Amended by D-249 (2026-11-10)**: clause 1's table -- `long-tasks` and its family are removed with METR, whose page reserves all rights.
 
+**Amended by D-259 (2026-12-14)**: clause 1's "the primary first" -- a family is served led by its first board within 90 days when its primary's newest evidence is older (#649).
+
 ## D-189 — What a model is: a release its maker names, and an id that keeps its meaning
 
 **Status:** accepted -- the agent's ruling under the owner's standing instruction of 2026-09-29 (take
@@ -7307,3 +7309,49 @@ decoration list), the display bound (64 characters, closed alphabet) and the gro
 
 **Revisit when:** a score-only registration is found serving a model that does not exist, or two releases are
 merged by a tail or affix join, or a young model stays out only because no source dates it.
+
+## D-259 — A family whose primary board has stopped is led by a fresher board of its own
+
+**Owner ruling:** 2026-12-14, in chat, for #649 *(translated)*: "if the source really stopped, write a general rule:
+if a category's primary board is older than 90 days and the category has a fresher board, the fresh one moves ahead;
+the old one stays second with an 'old data' label. One constant, no list of board names. It applies to every
+category. If a board's licence does not allow it to be primary, do not move it ahead."
+**Amends** D-188 clause 1 ("the primary first") · from #649.
+
+**Context.** `coding`'s primary board, `swebench`, has published nothing since 2026-02-26 (SWE-bench's own site and
+`data/leaderboards.json` both end there; its repository's newest commit, 2026-12-09, adds a CNAME); its family's
+other SWE-bench board, Epoch's, last ran on 2026-06-25, and Aider's on 2025-10-03. Only `arena_text_coding`
+(2026-11-22) is fresh. `abstract`'s primary, `arc_agi_2`, ends on 2026-05-30 (its Hugging Face dataset was last
+changed on 2026-06-04). Neither source moved to another address: they stopped.
+
+**Decision.**
+1. **The rule.** A surface's family is served with its leading board first. The primary leads unless its newest
+   evidence (the `evidence_date` `/v1/boards` publishes) is more than `families.PRIMARY_FRESH_DAYS` = 90 whole days
+   before the artifact's anchor (its newest `observed_at`); then the first board of the family, in the family's
+   declared order, whose evidence is within those 90 days leads, and the primary stands second. The rest keep their
+   order. No board name is read: the constant and the family's order decide.
+2. **Not judged.** An undated primary (its age is unknown, not old: `epoch_eci`, `datacurve_deepswe` today) keeps
+   its place; an undated, future-dated or old board never leads; with no fresh board the family stays as declared.
+3. **What is served.** `/v1/categories` publishes the led family as `boards`, its first board as `primary_board`, and
+   a new field `stale_primary`: the primary that gave way, or `null` (a `/v1` gain under this ADR, K.8). The phone
+   names a board older than 90 days under its list already (D-188 clause 4); that is the old-data label.
+4. **What is not changed.** The engine's own answer (`/v1/recommendations`) still ranks on `primary_benchmark`: its
+   window, tie margin and floor are calibrated on that benchmark's scale (D-148), and no calibration exists for the
+   board that leads in its place. The phone's combined list counts every family board the same (D-188 clause 4),
+   so on app 1.1.0 (build 9) the order changes and the list does not: the phone's half is filed apart.
+5. **Licence.** Every board a family holds is served under D-215 with its credit; none is barred from leading.
+   `arena_text_coding` and the Epoch boards are CC BY 4.0. A board whose terms bar it from leading would need its
+   own ADR and a named exception, which none needs today.
+
+**Rationale.** The owner's ruling. A board that has stopped cannot rank the models released since, and the product's
+first board for a question should be one that still measures. Leading with the family's first fresh board in its
+declared order keeps the curated order as the tie-break, and needs no list of boards to keep by hand.
+
+**Mitigation if violated:** A family led by a stale board answers from evidence older than its newest models; a family
+led by a board the rule did not choose would be a hand-kept exception. `tests/unit/test_stale_primary_649.py` holds
+the rule on a fabricated family and on the served route; `test_the_rule_reads_no_board_name` holds that it names
+no board.
+
+**Revisit when:** a stopped source starts again (the rule then hands the lead back on its own), a primary board is
+replaced outright, the engine's own answer is to follow the leading board (a calibration per board first), or the
+phone's list is changed to weigh the leading board.
