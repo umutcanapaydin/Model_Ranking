@@ -28,17 +28,19 @@ def _days_ago(days: int) -> str:
     return (TODAY - dt.timedelta(days=days)).isoformat()
 
 
-def test_a_stale_primary_gives_way_to_the_familys_first_fresh_board_and_stands_second() -> None:
+def test_a_stale_primary_gives_way_to_the_familys_first_fresh_board() -> None:
+    """D-260 amends "stands second": a primary older than 90 days beside a fresh board is left out."""
     dates = {"fab_primary": _days_ago(120), "fab_stale_second": _days_ago(200), "fab_fresh_third": _days_ago(10)}
     led = families.led_family(FABRICATED, dates, TODAY)
-    assert led.boards == ("fab_fresh_third", "fab_primary", "fab_stale_second")
+    assert led.boards == ("fab_fresh_third",)
     assert led.stale_primary == "fab_primary"
+    assert led.stale_boards == ("fab_primary", "fab_stale_second")
 
 
 def test_the_first_fresh_board_in_the_familys_order_leads_not_the_newest() -> None:
     family = ("fab_primary", "fab_fresh_second", "fab_fresh_third")
     dates = {"fab_primary": _days_ago(300), "fab_fresh_second": _days_ago(40), "fab_fresh_third": _days_ago(1)}
-    assert families.led_family(family, dates, TODAY).boards == family[1:2] + family[:1] + family[2:]
+    assert families.led_family(family, dates, TODAY).boards == family[1:]
 
 
 @pytest.mark.parametrize("age", [0, 45, 90])
@@ -46,7 +48,7 @@ def test_a_primary_no_older_than_the_constant_keeps_its_place(age: int) -> None:
     assert families.PRIMARY_FRESH_DAYS == 90  # the owner's one constant
     dates = {"fab_primary": _days_ago(age), "fab_stale_second": _days_ago(200), "fab_fresh_third": _days_ago(1)}
     led = families.led_family(FABRICATED, dates, TODAY)
-    assert led.boards == FABRICATED
+    assert led.boards == ("fab_primary", "fab_fresh_third")  # D-260: the stale second is left out
     assert led.stale_primary is None
 
 
@@ -98,8 +100,8 @@ def client(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> TestClien
 def test_the_categories_lead_coding_with_its_fresh_board_and_label_the_stale_primary(client: TestClient) -> None:
     served = {c["id"]: c for c in client.get("/v1/categories").json()["categories"]}
     coding = served["coding"]
-    assert coding["boards"][:2] == ["arena_text_coding", "swebench"]
-    assert sorted(coding["boards"]) == sorted(families.FAMILIES["coding"])
+    assert coding["boards"][0] == "arena_text_coding"
+    assert sorted(coding["boards"] + coding["stale_boards"]) == sorted(families.FAMILIES["coding"])
     assert coding["primary_board"] == "arena_text_coding"
     assert coding["stale_primary"] == "swebench"
     # A surface whose primary is not old keeps its family and labels nothing.
@@ -111,7 +113,7 @@ def test_a_fresh_board_at_exactly_the_constant_leads() -> None:
     """The boundary is inclusive on the board's side as on the primary's: 90 days old is still fresh."""
     dates = {"fab_primary": _days_ago(150), "fab_stale_second": _days_ago(200), "fab_fresh_third": _days_ago(90)}
     led = families.led_family(FABRICATED, dates, TODAY)
-    assert led.boards == ("fab_fresh_third", "fab_primary", "fab_stale_second")
+    assert led.boards == ("fab_fresh_third",)
     assert led.stale_primary == "fab_primary"
 
 

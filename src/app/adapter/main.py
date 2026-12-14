@@ -1644,12 +1644,16 @@ def categories() -> dict[str, Any]:
                 # `primary_benchmark`, whose thresholds are calibrated on that benchmark's scale.
                 "primary_board": _family(led, spec.id).boards[0],
                 # M20-W1 (D-188 clause 1, #209): the surface's family, every board that measures its
-                # task, the leading board first (D-259). The phone combines it and reads each board's
+                # task, the leading board first (D-259), without its boards older than 90 days when it
+                # holds a fresher one (D-260). The phone combines it and reads each board's
                 # date from `/v1/boards`, so no date is copied here.
                 "boards": list(_family(led, spec.id).boards),
-                # D-259 (#649): the primary board a fresher one leads in place of, standing second and
-                # shown as old data; `null` while the primary leads, or with no artifact to date it.
+                # D-259 (#649): the primary board a fresher one leads in place of, left out of `boards`
+                # (D-260); `null` while the primary leads, or with no artifact to date it.
                 "stale_primary": _family(led, spec.id).stale_primary,
+                # D-260 (#649): the family's boards older than 90 days, left out of `boards` because the
+                # family holds a fresher one; still published on `/v1/boards`. Empty when nothing is.
+                "stale_boards": list(_family(led, spec.id).stale_boards),
                 # The M20 repo review's M1 (D-188 clause 6): the board a refinement takes the place of,
                 # the family's board of Arena's text vote; `null` where no refinement refines the surface.
                 "refined_board": REFINED_BOARD.get(spec.id),

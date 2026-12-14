@@ -94,4 +94,4 @@ def test_the_categories_send_coding_without_its_stale_boards_and_boards_keeps_th
     assert coding["stale_boards"][0] == "swebench"
     assert sorted(coding["boards"] + coding["stale_boards"]) == sorted(families.FAMILIES["coding"])
     # A left-out board is still published on /v1/boards.
-    assert "swebench" in {b["source"] for b in client.get("/v1/boards").json()["boards"]}
+    assert "swebench" in {b["id"] for b in client.get("/v1/boards").json()["boards"]}

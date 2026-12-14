@@ -115,11 +115,13 @@ PRIMARY_FRESH_DAYS = 90
 
 @dataclass(frozen=True)
 class LedFamily:
-    """A family as it is served: its boards in order, the leading one first, and the primary board that gave way to
-    a fresher one and stands second, labelled as old data (`None` when the primary leads)."""
+    """A family as it is served (D-259, D-260): its boards in order, the leading one first; the primary board that gave
+    way to a fresher one (`None` when the primary leads); and every board left out as older than
+    `PRIMARY_FRESH_DAYS`, in the family's order (empty when the family holds no fresh board)."""
 
     boards: tuple[str, ...]
     stale_primary: str | None
+    stale_boards: tuple[str, ...] = ()
 
 
 def _age(evidence: str | None, today: dt.date) -> int | None:
@@ -131,16 +133,17 @@ def _age(evidence: str | None, today: dt.date) -> int | None:
 
 
 def led_family(family: tuple[str, ...], evidence: dict[str, str | None], today: dt.date) -> LedFamily:
-    """D-259 (#649): a primary board whose newest evidence is more than `PRIMARY_FRESH_DAYS` old gives way to the
-    first board of its family, in the family's order, whose evidence is within them; the primary then stands second.
-    An undated primary is not judged (its age is unknown, not old), and an undated, future-dated or old board never
-    leads. With no such board, the family is served as declared."""
-    primary, *rest = family
-    age = _age(evidence.get(primary), today)
-    if age is None or age <= PRIMARY_FRESH_DAYS:
+    """D-259 and D-260 (#649): where a family holds a board whose newest evidence is within `PRIMARY_FRESH_DAYS`, its
+    boards older than that are left out, and a primary left out gives way to the family's first fresh board, in the
+    family's order. An undated board (its age is unknown, not old) and a future-dated one stay, and neither leads in
+    a primary's place nor makes a family fresh. With no fresh board, the family is served as declared."""
+    ages = {board: _age(evidence.get(board), today) for board in family}
+    fresh = [board for board in family if (age := ages[board]) is not None and 0 <= age <= PRIMARY_FRESH_DAYS]
+    if not fresh:
         return LedFamily(tuple(family), None)
-    for board in rest:
-        board_age = _age(evidence.get(board), today)
-        if board_age is not None and 0 <= board_age <= PRIMARY_FRESH_DAYS:
-            return LedFamily((board, primary, *(b for b in rest if b != board)), primary)
-    return LedFamily(tuple(family), None)
+    stale = tuple(board for board in family if (age := ages[board]) is not None and age > PRIMARY_FRESH_DAYS)
+    kept = [board for board in family if board not in stale]
+    primary = family[0]
+    if primary in stale:
+        return LedFamily((fresh[0], *(board for board in kept if board != fresh[0])), primary, stale)
+    return LedFamily(tuple(kept), None, stale)

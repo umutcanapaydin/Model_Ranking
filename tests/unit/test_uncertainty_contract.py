@@ -322,8 +322,10 @@ SERVED_CATEGORY_KEYS = {
     "refined_board",
     # #378, D-218 clause 1: False on a surface ranked on quality only, which carries no price.
     "priced",
-    # #649, D-259: the primary board a fresher one leads in place of, shown second as old data.
+    # #649, D-259: the primary board a fresher one leads in place of (left out of `boards`, D-260).
     "stale_primary",
+    # #649, D-260: the family's boards older than 90 days, left out because it holds a fresher one.
+    "stale_boards",
 }
 
 
