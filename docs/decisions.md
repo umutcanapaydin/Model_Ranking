@@ -4636,6 +4636,7 @@ for the best model (M20-W5, `docs/research/m20-w5-family-probe.md` §4; the M20 
 **Amended by D-249 (2026-11-10)**: clause 1's table -- `long-tasks` and its family are removed with METR, whose page reserves all rights.
 
 **Amended by D-259 (2026-12-14)**: clause 1's "the primary first" -- a family is served led by its first board within 90 days when its primary's newest evidence is older (#649).
+**Amended by D-260 (2026-12-14)**: clause 1's "every board that measures its task" -- a family holding a board within 90 days is served without its boards older than 90 days (#649).
 
 ## D-189 — What a model is: a release its maker names, and an id that keeps its meaning
 
@@ -7355,3 +7356,42 @@ no board.
 **Revisit when:** a stopped source starts again (the rule then hands the lead back on its own), a primary board is
 replaced outright, the engine's own answer is to follow the leading board (a calibration per board first), or the
 phone's list is changed to weigh the leading board.
+**Amended by D-260 (2026-12-14)**: clauses 1 and 3 -- the primary that gives way is no longer served second; a family holding a fresh board is served without its boards older than 90 days, named in `stale_boards` (#649).
+
+## D-260 — A family with a fresh board is served without its boards older than 90 days
+
+**Owner ruling:** 2026-12-14, in chat, for #649 *(translated)*: "I am not merging #652; if the answer does not change on
+1.1.0, the problem is not solved. Server side, aiming at 1.1.0: if a category has at least one board within 90 days,
+boards older than 90 days are NOT sent in that category's boards list (the same constant as D-259). With no fresh board
+the list stays as it is. The phone then computes from the fresh boards only. Old boards may stay on /v1/boards and on
+the Sources screen; they just do not enter the category's computation."
+**Amends** D-259 clauses 1 and 3 (the old primary no longer stands second) and D-188 clause 1 ("every board that
+measures its task") · from #649.
+
+**Context.** D-259 moved `coding`'s fresh board to the front, and app 1.1.0 (build 9) still answered "coding" with
+Claude Opus 4.7: the phone averages every board of a family the same and places a model only when half of them rank it
+(D-188 clause 4), so with one fresh board among four no model released since spring could enter its list. The phone
+cannot be changed before 1.2; what it is sent can.
+
+**Decision.**
+1. **The rule.** Where a family holds at least one board whose newest evidence is within `families.PRIMARY_FRESH_DAYS`
+   (90) whole days of the artifact's anchor, `/v1/categories` serves that family without its boards whose evidence is
+   older than 90 days. The rest keep the family's declared order, led as D-259 clause 1 says (a primary that is left
+   out gives way to the family's first fresh board). With no fresh board the family is served as declared.
+2. **Not judged.** An undated board (its age is unknown, not old: `epoch_eci`, `epoch_mmlu`, `datacurve_deepswe` today)
+   and a future-dated one stay; neither makes a family fresh.
+3. **What is served.** `boards` and `primary_board` as above; `stale_primary` names the primary that was left out, or
+   `null`; a new field `stale_boards` lists every board left out, in the family's order (a `/v1` gain under this ADR,
+   K.8). `/v1/boards`, the Sources screen and the engine's own answer (`/v1/recommendations`, D-259 clause 4) are
+   unchanged: a left-out board is still published, it no longer counts in the category.
+4. **Licence.** D-259 clause 5 stands: every board a family holds may lead under D-215.
+
+**Rationale.** The owner's ruling. A board that stopped measuring cannot rank the models released since it stopped, and
+on 1.1.0 the only way to keep it from outvoting the fresh board is not to send it.
+
+**Mitigation if violated:** A stale board sent with a fresh one keeps outvoting it in the phone's list, and the app
+recommends a model the fresh board no longer ranks first; a fresh-board-free family emptied by the rule would leave a
+question with no list. `tests/unit/test_stale_boards_left_out_649.py` holds both on a fabricated family and on the route.
+
+**Revisit when:** the phone weighs boards by age itself (#650), a stopped source starts again (the rule sends it again
+on its own), or a family is left with one board whose source then stops.
