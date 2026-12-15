@@ -4637,6 +4637,7 @@ for the best model (M20-W5, `docs/research/m20-w5-family-probe.md` §4; the M20 
 
 **Amended by D-259 (2026-12-14)**: clause 1's "the primary first" -- a family is served led by its first board within 90 days when its primary's newest evidence is older (#649).
 **Amended by D-260 (2026-12-14)**: clause 1's "every board that measures its task" -- a family holding a board within 90 days is served without its boards older than 90 days (#649).
+**Amended by D-261 (2026-12-14)**: clause 1's table -- `coding`'s family is `swebench`, `arena_text_coding`, `arena_webdev`, `aider`; Epoch's SWE-bench copy stands outside (#649).
 
 ## D-189 — What a model is: a release its maker names, and an id that keeps its meaning
 
@@ -7395,3 +7396,51 @@ question with no list. `tests/unit/test_stale_boards_left_out_649.py` holds both
 
 **Revisit when:** the phone weighs boards by age itself (#650), a stopped source starts again (the rule sends it again
 on its own), or a family is left with one board whose source then stops.
+
+## D-261 — `coding` is answered from Arena's coding and WebDev boards; a category's boards are chosen by freshness, newest models and licence
+
+**Owner ruling:** 2026-12-14, in chat, for #649 *(translated)*: "Decision: path A. Coding boards = arena_text_coding +
+arena_webdev + terminalbench_4. On Terminal-Bench, decide without asking me: read Epoch's 'Flawed' review of
+Terminal-Bench 4.0.0; if its reason also holds for the 4.1 we pull AND is of a kind that breaks the ranking (e.g.
+unverified developer claims, leakage, wrong scoring), do not add terminalbench_4 to coding and go with the two Arena
+boards. D-260's rule stays. Add to the ADR: when a category's boards are chosen, the criterion is updated within the
+last 90 days, holds the newest models, licence allows display."
+**Amends** D-188 clause 1 (the `coding` row of its table) · from #649.
+
+**Context.** D-260 left `coding` one fresh board (`arena_text_coding`), and app 1.1.0 (build 9) shows a one-board family
+as the engine's own cards (`AnswerPlan.swift:221`), which still rank on SWE-bench Verified: the answer stayed Claude Opus
+4.7. Epoch's review of Terminal-Bench 4.0.0 (2026-09-04, `epoch.ai/benchmarks/terminal-bench-4/review`) calls it
+Flawed because 30 of its 66 tasks carry publicly noted scoring defects: reward hacking (a submission can write the
+verifier's pass byte), answer leakage (an answer or a grading key readable in the container) and false negatives.
+Terminal-Bench 4.1.0 (released 2026-11-03) closed 23 of those 30 issues, the reward-hacking and leakage ones among
+them; 7 stay open or were fixed after it. But the board we ingest (`terminalbench_4`) ranks every submission in
+`harbor-framework/terminal-bench/leaderboard/submissions` in one order, and 43 of its 80 files are 4.0.0 runs (4 marked
+`4-0-0`, 39 with no version, the repository's default board being `4-0-0`) beside 37 marked `4-1-0`.
+
+**Decision.**
+1. **Terminal-Bench stays out of `coding`.** The defects Epoch names are of the kind that breaks a ranking (reward
+   hacking, leakage, wrong scoring), and they hold for the 4.0.0 runs that make up more than half of the board we
+   pull, ranked beside 4.1.0 runs as one order. `terminalbench_4` keeps its place in `agentic-coding` and
+   `computer-use`; that it mixes versions is filed apart.
+2. **`coding`'s family** is `swebench`, `arena_text_coding`, `arena_webdev`, `aider`. The two Arena boards are the
+   ones the owner chose and the ones served while SWE-bench and Aider are stale (D-260); `swebench` stays the
+   declared primary and `aider` the declared second benchmark only because the engine's own answer still ranks on
+   SWE-bench Verified with Aider as its second (D-259 clause 4) -- they leave the family when that answer moves, and
+   D-260 keeps them out of the phone's list while their sources stay stopped. `epoch_swe_bench_verified` leaves the
+   family (Epoch reviews SWE-bench Verified as Flawed, 2026-09-03, and its copy stopped on 2026-06-25) and stands
+   outside every family, still published on `/v1/boards`.
+3. **The criterion for a category's boards.** A board joins a category's family only when (a) its source has
+   published within the last 90 days (`PRIMARY_FRESH_DAYS`), (b) it ranks the newest models of the leading
+   developers, and (c) its licence allows display (D-215). A board that later fails (a) is left out by D-260 on its
+   own; one that fails (b) or (c) is taken out by an ADR.
+
+**Rationale.** The owner's ruling. Two fresh, licensed boards that rank the current models give the phone a combined
+list on 1.1.0, and no board whose scores can be gamed by its own tasks stands in the one answer most users ask for.
+
+**Mitigation if violated:** `coding` served from one board falls back to the engine's SWE-bench cards on 1.1.0 and
+recommends a model released in spring; a board that ranks two versions of a benchmark as one order compares runs that
+were scored differently. `tests/unit/test_coding_family_649.py` holds the family and the served list.
+
+**Revisit when:** the engine's own coding answer moves off SWE-bench (the B path, filed apart), Terminal-Bench is
+ingested per version or Epoch reviews 4.1, or a third fresh coding board meets the criterion (MirrorCode waits with
+#645).
