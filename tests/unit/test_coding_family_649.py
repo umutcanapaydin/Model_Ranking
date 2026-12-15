@@ -41,7 +41,11 @@ def client(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> TestClien
     model = conn.execute("SELECT model_id FROM scores WHERE source = 'swebench' AND model_id IS NOT NULL").fetchone()[0]
     conn.execute("UPDATE scores SET run_date = ? WHERE source IN ('swebench', 'aider', 'epoch_swe_bench_verified')",
                  ((TODAY - dt.timedelta(days=200)).isoformat(),))
-    for source, benchmark, days in (("arena_text_coding", "Arena text (coding)", 22), ("arena_webdev", "Arena WebDev", 1)):
+    # The seed holds no Aider row; live, Aider's newest is 2025-10-03, so it is dated old here too (an undated board
+    # is not judged, D-260 clause 2).
+    boards = (("arena_text_coding", "Arena text (coding)", 22), ("arena_webdev", "Arena WebDev", 1),
+              ("aider", "Aider polyglot", 437))
+    for source, benchmark, days in boards:
         conn.execute(
             "INSERT INTO scores (raw_name, model_id, benchmark, metric, score, harness, effort, run_date, source, "
             "source_url, observed_at) VALUES ('fresh', ?, ?, 'elo', 1500, 'none', 'unspecified', ?, ?, "

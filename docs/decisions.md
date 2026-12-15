@@ -4552,7 +4552,7 @@ refinement. The engine serves 63 boards; coding alone has eight related ones.
 
    | surface | family, the primary first |
    |---|---|
-   | `coding` | `swebench`, `epoch_swe_bench_verified`, `aider`, `arena_text_coding` |
+   | `coding` | `swebench`, `arena_text_coding`, `arena_webdev`, `aider` |
    | `agentic-coding` | `datacurve_deepswe`, `terminalbench_4`, `arena_agent` |
    | `assistant` | `arena` |
    | `everyday` | `epoch_eci`, `arena`, `epoch_mmlu`, `livebench`, `simplebench` |
