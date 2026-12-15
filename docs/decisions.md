@@ -4552,7 +4552,7 @@ refinement. The engine serves 63 boards; coding alone has eight related ones.
 
    | surface | family, the primary first |
    |---|---|
-   | `coding` | `swebench`, `epoch_swe_bench_verified`, `aider`, `arena_text_coding` |
+   | `coding` | `swebench`, `arena_text_coding`, `arena_webdev`, `aider` |
    | `agentic-coding` | `datacurve_deepswe`, `terminalbench_4`, `arena_agent` |
    | `assistant` | `arena` |
    | `everyday` | `epoch_eci`, `arena`, `epoch_mmlu`, `livebench`, `simplebench` |
@@ -4634,6 +4634,10 @@ for the best model (M20-W5, `docs/research/m20-w5-family-probe.md` §4; the M20 
 **Amended by D-219 (2026-10-22, proposed)**: clause 1's table -- `computer-use` adds `osworld_verified`, `everyday` adds `simplebench` and `livebench`, and `long-tasks` is METR's time-horizon board alone (#379).
 
 **Amended by D-249 (2026-11-10)**: clause 1's table -- `long-tasks` and its family are removed with METR, whose page reserves all rights.
+
+**Amended by D-259 (2026-12-14)**: clause 1's "the primary first" -- a family is served led by its first board within 90 days when its primary's newest evidence is older (#649).
+**Amended by D-260 (2026-12-14)**: clause 1's "every board that measures its task" -- a family holding a board within 90 days is served without its boards older than 90 days (#649).
+**Amended by D-261 (2026-12-14)**: clause 1's table -- `coding`'s family is `swebench`, `arena_text_coding`, `arena_webdev`, `aider`; Epoch's SWE-bench copy stands outside (#649).
 
 ## D-189 — What a model is: a release its maker names, and an id that keeps its meaning
 
@@ -7307,3 +7311,136 @@ decoration list), the display bound (64 characters, closed alphabet) and the gro
 
 **Revisit when:** a score-only registration is found serving a model that does not exist, or two releases are
 merged by a tail or affix join, or a young model stays out only because no source dates it.
+
+## D-259 — A family whose primary board has stopped is led by a fresher board of its own
+
+**Owner ruling:** 2026-12-14, in chat, for #649 *(translated)*: "if the source really stopped, write a general rule:
+if a category's primary board is older than 90 days and the category has a fresher board, the fresh one moves ahead;
+the old one stays second with an 'old data' label. One constant, no list of board names. It applies to every
+category. If a board's licence does not allow it to be primary, do not move it ahead."
+**Amends** D-188 clause 1 ("the primary first") · from #649.
+
+**Context.** `coding`'s primary board, `swebench`, has published nothing since 2026-02-26 (SWE-bench's own site and
+`data/leaderboards.json` both end there; its repository's newest commit, 2026-12-09, adds a CNAME); its family's
+other SWE-bench board, Epoch's, last ran on 2026-06-25, and Aider's on 2025-10-03. Only `arena_text_coding`
+(2026-11-22) is fresh. `abstract`'s primary, `arc_agi_2`, ends on 2026-05-30 (its Hugging Face dataset was last
+changed on 2026-06-04). Neither source moved to another address: they stopped.
+
+**Decision.**
+1. **The rule.** A surface's family is served with its leading board first. The primary leads unless its newest
+   evidence (the `evidence_date` `/v1/boards` publishes) is more than `families.PRIMARY_FRESH_DAYS` = 90 whole days
+   before the artifact's anchor (its newest `observed_at`); then the first board of the family, in the family's
+   declared order, whose evidence is within those 90 days leads, and the primary stands second. The rest keep their
+   order. No board name is read: the constant and the family's order decide.
+2. **Not judged.** An undated primary (its age is unknown, not old: `epoch_eci`, `datacurve_deepswe` today) keeps
+   its place; an undated, future-dated or old board never leads; with no fresh board the family stays as declared.
+3. **What is served.** `/v1/categories` publishes the led family as `boards`, its first board as `primary_board`, and
+   a new field `stale_primary`: the primary that gave way, or `null` (a `/v1` gain under this ADR, K.8). The phone
+   names a board older than 90 days under its list already (D-188 clause 4); that is the old-data label.
+4. **What is not changed.** The engine's own answer (`/v1/recommendations`) still ranks on `primary_benchmark`: its
+   window, tie margin and floor are calibrated on that benchmark's scale (D-148), and no calibration exists for the
+   board that leads in its place. The phone's combined list counts every family board the same (D-188 clause 4),
+   so on app 1.1.0 (build 9) the order changes and the list does not: the phone's half is filed apart.
+5. **Licence.** Every board a family holds is served under D-215 with its credit; none is barred from leading.
+   `arena_text_coding` and the Epoch boards are CC BY 4.0. A board whose terms bar it from leading would need its
+   own ADR and a named exception, which none needs today.
+
+**Rationale.** The owner's ruling. A board that has stopped cannot rank the models released since, and the product's
+first board for a question should be one that still measures. Leading with the family's first fresh board in its
+declared order keeps the curated order as the tie-break, and needs no list of boards to keep by hand.
+
+**Mitigation if violated:** A family led by a stale board answers from evidence older than its newest models; a family
+led by a board the rule did not choose would be a hand-kept exception. `tests/unit/test_stale_primary_649.py` holds
+the rule on a fabricated family and on the served route; `test_the_rule_reads_no_board_name` holds that it names
+no board.
+
+**Revisit when:** a stopped source starts again (the rule then hands the lead back on its own), a primary board is
+replaced outright, the engine's own answer is to follow the leading board (a calibration per board first), or the
+phone's list is changed to weigh the leading board.
+**Amended by D-260 (2026-12-14)**: clauses 1 and 3 -- the primary that gives way is no longer served second; a family holding a fresh board is served without its boards older than 90 days, named in `stale_boards` (#649).
+
+## D-260 — A family with a fresh board is served without its boards older than 90 days
+
+**Owner ruling:** 2026-12-14, in chat, for #649 *(translated)*: "I am not merging #652; if the answer does not change on
+1.1.0, the problem is not solved. Server side, aiming at 1.1.0: if a category has at least one board within 90 days,
+boards older than 90 days are NOT sent in that category's boards list (the same constant as D-259). With no fresh board
+the list stays as it is. The phone then computes from the fresh boards only. Old boards may stay on /v1/boards and on
+the Sources screen; they just do not enter the category's computation."
+**Amends** D-259 clauses 1 and 3 (the old primary no longer stands second) and D-188 clause 1 ("every board that
+measures its task") · from #649.
+
+**Context.** D-259 moved `coding`'s fresh board to the front, and app 1.1.0 (build 9) still answered "coding" with
+Claude Opus 4.7: the phone averages every board of a family the same and places a model only when half of them rank it
+(D-188 clause 4), so with one fresh board among four no model released since spring could enter its list. The phone
+cannot be changed before 1.2; what it is sent can.
+
+**Decision.**
+1. **The rule.** Where a family holds at least one board whose newest evidence is within `families.PRIMARY_FRESH_DAYS`
+   (90) whole days of the artifact's anchor, `/v1/categories` serves that family without its boards whose evidence is
+   older than 90 days. The rest keep the family's declared order, led as D-259 clause 1 says (a primary that is left
+   out gives way to the family's first fresh board). With no fresh board the family is served as declared.
+2. **Not judged.** An undated board (its age is unknown, not old: `epoch_eci`, `epoch_mmlu`, `datacurve_deepswe` today)
+   and a future-dated one stay; neither makes a family fresh.
+3. **What is served.** `boards` and `primary_board` as above; `stale_primary` names the primary that was left out, or
+   `null`; a new field `stale_boards` lists every board left out, in the family's order (a `/v1` gain under this ADR,
+   K.8). `/v1/boards`, the Sources screen and the engine's own answer (`/v1/recommendations`, D-259 clause 4) are
+   unchanged: a left-out board is still published, it no longer counts in the category.
+4. **Licence.** D-259 clause 5 stands: every board a family holds may lead under D-215.
+
+**Rationale.** The owner's ruling. A board that stopped measuring cannot rank the models released since it stopped, and
+on 1.1.0 the only way to keep it from outvoting the fresh board is not to send it.
+
+**Mitigation if violated:** A stale board sent with a fresh one keeps outvoting it in the phone's list, and the app
+recommends a model the fresh board no longer ranks first; a fresh-board-free family emptied by the rule would leave a
+question with no list. `tests/unit/test_stale_boards_left_out_649.py` holds both on a fabricated family and on the route.
+
+**Revisit when:** the phone weighs boards by age itself (#650), a stopped source starts again (the rule sends it again
+on its own), or a family is left with one board whose source then stops.
+
+## D-261 — `coding` is answered from Arena's coding and WebDev boards; a category's boards are chosen by freshness, newest models and licence
+
+**Owner ruling:** 2026-12-14, in chat, for #649 *(translated)*: "Decision: path A. Coding boards = arena_text_coding +
+arena_webdev + terminalbench_4. On Terminal-Bench, decide without asking me: read Epoch's 'Flawed' review of
+Terminal-Bench 4.0.0; if its reason also holds for the 4.1 we pull AND is of a kind that breaks the ranking (e.g.
+unverified developer claims, leakage, wrong scoring), do not add terminalbench_4 to coding and go with the two Arena
+boards. D-260's rule stays. Add to the ADR: when a category's boards are chosen, the criterion is updated within the
+last 90 days, holds the newest models, licence allows display."
+**Amends** D-188 clause 1 (the `coding` row of its table) · from #649.
+
+**Context.** D-260 left `coding` one fresh board (`arena_text_coding`), and app 1.1.0 (build 9) shows a one-board family
+as the engine's own cards (`AnswerPlan.swift:221`), which still rank on SWE-bench Verified: the answer stayed Claude Opus
+4.7. Epoch's review of Terminal-Bench 4.0.0 (2026-09-04, `epoch.ai/benchmarks/terminal-bench-4/review`) calls it
+Flawed because 30 of its 66 tasks carry publicly noted scoring defects: reward hacking (a submission can write the
+verifier's pass byte), answer leakage (an answer or a grading key readable in the container) and false negatives.
+Terminal-Bench 4.1.0 (released 2026-11-03) closed 23 of those 30 issues, the reward-hacking and leakage ones among
+them; 7 stay open or were fixed after it. But the board we ingest (`terminalbench_4`) ranks every submission in
+`harbor-framework/terminal-bench/leaderboard/submissions` in one order, and 43 of its 80 files are 4.0.0 runs (4 marked
+`4-0-0`, 39 with no version, the repository's default board being `4-0-0`) beside 37 marked `4-1-0`.
+
+**Decision.**
+1. **Terminal-Bench stays out of `coding`.** The defects Epoch names are of the kind that breaks a ranking (reward
+   hacking, leakage, wrong scoring), and they hold for the 4.0.0 runs that make up more than half of the board we
+   pull, ranked beside 4.1.0 runs as one order. `terminalbench_4` keeps its place in `agentic-coding` and
+   `computer-use`; that it mixes versions is filed apart.
+2. **`coding`'s family** is `swebench`, `arena_text_coding`, `arena_webdev`, `aider`. The two Arena boards are the
+   ones the owner chose and the ones served while SWE-bench and Aider are stale (D-260); `swebench` stays the
+   declared primary and `aider` the declared second benchmark only because the engine's own answer still ranks on
+   SWE-bench Verified with Aider as its second (D-259 clause 4) -- they leave the family when that answer moves, and
+   D-260 keeps them out of the phone's list while their sources stay stopped. `epoch_swe_bench_verified` leaves the
+   family (Epoch reviews SWE-bench Verified as Flawed, 2026-09-03, and its copy stopped on 2026-06-25) and stands
+   outside every family, still published on `/v1/boards`.
+3. **The criterion for a category's boards.** A board joins a category's family only when (a) its source has
+   published within the last 90 days (`PRIMARY_FRESH_DAYS`), (b) it ranks the newest models of the leading
+   developers, and (c) its licence allows display (D-215). A board that later fails (a) is left out by D-260 on its
+   own; one that fails (b) or (c) is taken out by an ADR.
+
+**Rationale.** The owner's ruling. Two fresh, licensed boards that rank the current models give the phone a combined
+list on 1.1.0, and no board whose scores can be gamed by its own tasks stands in the one answer most users ask for.
+
+**Mitigation if violated:** `coding` served from one board falls back to the engine's SWE-bench cards on 1.1.0 and
+recommends a model released in spring; a board that ranks two versions of a benchmark as one order compares runs that
+were scored differently. `tests/unit/test_coding_family_649.py` holds the family and the served list.
+
+**Revisit when:** the engine's own coding answer moves off SWE-bench (the B path, filed apart), Terminal-Bench is
+ingested per version or Epoch reviews 4.1, or a third fresh coding board meets the criterion (MirrorCode waits with
+#645).

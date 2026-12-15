@@ -7,8 +7,8 @@ combines into the product's own list (M20-W2). The engine holds the only copy an
 A board stands in a family when it measures the task itself, and a family holds at most one board of
 each source: Arena publishes slices of one vote (its text, vision and agent boards), and a board beside
 its own slice would let that source outvote the others (the W1 review's M1). Two publishers of one
-benchmark are two measurements (D-168 clause 5): SWE-bench's own board and Epoch's both stand in
-`coding`. The boards that narrow a question instead (a language, a domain, another facet) stand outside
+benchmark are two measurements (D-168 clause 5), as SWE-bench's own board and Epoch's once did in
+`coding` (until D-261). The boards that narrow a question instead (a language, a domain, another facet) stand outside
 every family, each with its reason; the ones the app's refinement table names are added by the
 question (D-168, M20-W3). A board may stand in two families: Terminal-Bench measures both agentic
 coding and operating a computer.
@@ -18,9 +18,14 @@ Client-free: the serving process imports this module, so it imports nothing from
 
 from __future__ import annotations
 
+import datetime as dt
+from dataclasses import dataclass
+
 #: surface -> its family, the primary board first (`categories.CATEGORIES[surface].primary_source`).
 FAMILIES: dict[str, tuple[str, ...]] = {
-    "coding": ("swebench", "epoch_swe_bench_verified", "aider", "arena_text_coding"),
+    # D-261 (#649): Arena's coding and WebDev boards answer; `swebench` and `aider` stay declared only as the engine's
+    # own primary and second benchmark, and D-260 leaves them out of the served list while their sources stay stopped.
+    "coding": ("swebench", "arena_text_coding", "arena_webdev", "aider"),
     "agentic-coding": ("datacurve_deepswe", "terminalbench_4", "arena_agent"),
     "assistant": ("arena",),
     "everyday": ("epoch_eci", "arena", "epoch_mmlu", "livebench", "simplebench"),  # #379 (D-219 clause 3)
@@ -65,6 +70,8 @@ _VISION_FACET = "a facet of Arena's vision board that names no surface's task"
 
 #: board -> why it stands in no family.
 OUTSIDE_FAMILIES: dict[str, str] = {
+    "epoch_swe_bench_verified": "D-261: Epoch's SWE-bench Verified copy, reviewed Flawed and stopped on 2026-06-25; "
+    "`coding` is answered from Arena's coding and WebDev boards",
     "arena_text_chinese": _LANGUAGE,
     "arena_text_english": _NO_LANGUAGE,
     "arena_text_french": _LANGUAGE,
@@ -102,3 +109,45 @@ OUTSIDE_FAMILIES: dict[str, str] = {
     "arena_vision_homework": _VISION_FACET,
     "arena_vision_humor": _VISION_FACET,
 }
+
+
+#: #649 (the owner's rule, 2026-12-14; D-259): how many whole days a family's primary board's newest evidence may be
+#: old before a fresher board of its family leads in its place. The same line the phone draws under a combined list
+#: (`freshForDays`, D-188 clause 4).
+PRIMARY_FRESH_DAYS = 90
+
+
+@dataclass(frozen=True)
+class LedFamily:
+    """A family as it is served (D-259, D-260): its boards in order, the leading one first; the primary board that gave
+    way to a fresher one (`None` when the primary leads); and every board left out as older than
+    `PRIMARY_FRESH_DAYS`, in the family's order (empty when the family holds no fresh board)."""
+
+    boards: tuple[str, ...]
+    stale_primary: str | None
+    stale_boards: tuple[str, ...] = ()
+
+
+def _age(evidence: str | None, today: dt.date) -> int | None:
+    """Whole days from a board's newest evidence to `today`; `None` for an undated or unreadable date."""
+    try:
+        return (today - dt.date.fromisoformat(str(evidence)[:10])).days if evidence else None
+    except ValueError:
+        return None
+
+
+def led_family(family: tuple[str, ...], evidence: dict[str, str | None], today: dt.date) -> LedFamily:
+    """D-259 and D-260 (#649): where a family holds a board whose newest evidence is within `PRIMARY_FRESH_DAYS`, its
+    boards older than that are left out, and a primary left out gives way to the family's first fresh board, in the
+    family's order. An undated board (its age is unknown, not old) and a future-dated one stay, and neither leads in
+    a primary's place nor makes a family fresh. With no fresh board, the family is served as declared."""
+    ages = {board: _age(evidence.get(board), today) for board in family}
+    fresh = [board for board in family if (age := ages[board]) is not None and 0 <= age <= PRIMARY_FRESH_DAYS]
+    if not fresh:
+        return LedFamily(tuple(family), None)
+    stale = tuple(board for board in family if (age := ages[board]) is not None and age > PRIMARY_FRESH_DAYS)
+    kept = [board for board in family if board not in stale]
+    primary = family[0]
+    if primary in stale:
+        return LedFamily((fresh[0], *(board for board in kept if board != fresh[0])), primary, stale)
+    return LedFamily(tuple(kept), None, stale)

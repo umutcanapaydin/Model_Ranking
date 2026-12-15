@@ -48,7 +48,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from app.adapter import nightly
 from app.workflows.categories import CATEGORIES, CategorySpec
 from app.workflows.coverage import SOURCE_STALE_DAYS, source_health
-from app.workflows.families import FAMILIES, REFINED_BOARD
+from app.workflows.families import FAMILIES, REFINED_BOARD, LedFamily, led_family
 from app.workflows.floors import derived_floor
 from app.workflows.rank import (
     BLEND_INPUT_WEIGHT,
@@ -79,7 +79,7 @@ from app.workflows.serving_bounds import (
     ranked_row_count,
     standings_problem,
 )
-from app.workflows.standings import board_standings
+from app.workflows.standings import board_standings, evidence_dates
 
 APP_VERSION = "1.1.0"
 # CI/build sets APP_BUILD to the image tag or git SHA; defaults to "unknown".
@@ -1517,9 +1517,29 @@ def privacy() -> HTMLResponse:
     return response
 
 
-def _artifact_facts() -> tuple[dict[str, int | None], dict[str, float | None]]:
-    """Each surface's SECONDARY board age (D-138, REQ-UNC-002) and its FLOOR (D-152, D-159), read
-    from the served artifact over one connection. The floor is derived from the surface's own board
+def _led_families(conn: sqlite3.Connection) -> dict[str, LedFamily]:
+    """D-259 (#649): each surface's family as served, led by a fresher board where its primary's evidence is old,
+    against the artifact's own anchor (the newest `observed_at`, as `secondary_age_days` reads it): a rebuild of the
+    same artifact leads the same way. No anchor (an empty artifact) leads nothing."""
+    anchor = conn.execute("SELECT MAX(observed_at) FROM scores").fetchone()[0]
+    try:
+        today = dt.date.fromisoformat(str(anchor)[:10]) if anchor else None
+    except ValueError:
+        today = None
+    if today is None:
+        return {}
+    dates = evidence_dates(conn)
+    return {surface: led_family(family, dates, today) for surface, family in FAMILIES.items()}
+
+
+def _family(led: dict[str, LedFamily], surface: str) -> LedFamily:
+    """A surface's family as led (D-259), or as declared when the artifact could not date it."""
+    return led.get(surface) or LedFamily(FAMILIES[surface], None)
+
+
+def _artifact_facts() -> tuple[dict[str, int | None], dict[str, float | None], dict[str, LedFamily]]:
+    """Each surface's SECONDARY board age (D-138, REQ-UNC-002), its FLOOR (D-152, D-159) and its family as led
+    (D-259), read from the served artifact over one connection. The floor is derived from the surface's own board
     by `app.workflows.floors` -- the number the Budget Pick is judged against, never a copy of it.
 
     The fields on `/v1/categories` that are not policy constants (the floor, and on an Elo surface
@@ -1530,24 +1550,25 @@ def _artifact_facts() -> tuple[dict[str, int | None], dict[str, float | None]]:
     """
     path = _db_path()
     if path is None or not path.is_file():
-        return {}, {}
+        return {}, {}, {}
     try:
         conn = open_readonly(path)
     except sqlite3.Error as exc:
         # Logged, not raised and not silent: the route answers, and an operator can still find out
         # why every age read null (M13-W2 review NIT-3).
         _warn_once(path, "/v1/categories could not open the artifact for ages: %s", exc)
-        return {}, {}
+        return {}, {}, {}
     try:
         ages = {
             spec.id: secondary_age_days(conn, spec)
             for spec in CATEGORIES.values()
             if spec.secondary_benchmark
         }
-        return ages, {spec.id: derived_floor(conn, spec) for spec in CATEGORIES.values()}
+        floors = {spec.id: derived_floor(conn, spec) for spec in CATEGORIES.values()}
+        return ages, floors, _led_families(conn)
     except sqlite3.Error as exc:
         _warn_once(path, "/v1/categories could not read ages from the artifact: %s", exc)
-        return {}, {}
+        return {}, {}, {}
     finally:
         with contextlib.suppress(sqlite3.Error):
             conn.close()
@@ -1584,7 +1605,7 @@ def categories() -> dict[str, Any]:
     frozen thing is the answer payload a consumer already parses, and its field sets do not move.
     One VALUE does: `evidence_dating_note` now names its benchmark (REQ-UNC-003).
     """
-    ages, floors = _artifact_facts()
+    ages, floors, led = _artifact_facts()
     return {
         "categories": [
             {
@@ -1616,14 +1637,23 @@ def categories() -> dict[str, Any]:
                 # D-218 clause 1 (#378): False on a surface ranked on quality only. Its answers carry
                 # no price (null, never zero), one pick (the best quality), and no budget filter.
                 "priced": spec.priced,
-                # M17-W5 (D-168): the board the surface ranks on, by id. The phone's first board
-                # when a question selects this surface; the benchmark's name cannot say which,
-                # since two boards publish SWE-bench Verified (#53).
-                "primary_board": spec.primary_source,
+                # M17-W5 (D-168): the phone's first board when a question selects this surface, by id;
+                # the benchmark's name cannot say which, since two boards publish SWE-bench Verified (#53).
+                # D-259 (#649): the family's leading board, so a fresher board of the family in place of a
+                # primary whose evidence is more than 90 days old. The engine's own answer still ranks on
+                # `primary_benchmark`, whose thresholds are calibrated on that benchmark's scale.
+                "primary_board": _family(led, spec.id).boards[0],
                 # M20-W1 (D-188 clause 1, #209): the surface's family, every board that measures its
-                # task, the primary first. The phone combines it and reads each board's date from
-                # `/v1/boards`, so no date is copied here.
-                "boards": list(FAMILIES[spec.id]),
+                # task, the leading board first (D-259), without its boards older than 90 days when it
+                # holds a fresher one (D-260). The phone combines it and reads each board's
+                # date from `/v1/boards`, so no date is copied here.
+                "boards": list(_family(led, spec.id).boards),
+                # D-259 (#649): the primary board a fresher one leads in place of, left out of `boards`
+                # (D-260); `null` while the primary leads, or with no artifact to date it.
+                "stale_primary": _family(led, spec.id).stale_primary,
+                # D-260 (#649): the family's boards older than 90 days, left out of `boards` because the
+                # family holds a fresher one; still published on `/v1/boards`. Empty when nothing is.
+                "stale_boards": list(_family(led, spec.id).stale_boards),
                 # The M20 repo review's M1 (D-188 clause 6): the board a refinement takes the place of,
                 # the family's board of Arena's text vote; `null` where no refinement refines the surface.
                 "refined_board": REFINED_BOARD.get(spec.id),

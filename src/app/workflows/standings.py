@@ -86,6 +86,21 @@ def _evidence(rows: list[_Row]) -> _Row:
     return ordered[0]
 
 
+def evidence_dates(conn: sqlite3.Connection) -> dict[str, str | None]:
+    """Each board's newest evidence: the latest `run_date` of the rows it stands on (linked, at its surface's effort),
+    `None` when none is dated. `/v1/boards` publishes it as `evidence_date`, and `/v1/categories` reads the same
+    number to lead a family (D-259, #649), so the date on screen and the date that decided are one."""
+    policies = _policies()
+    newest: dict[str, str | None] = {}
+    for source, benchmark, effort, run_date in conn.execute(
+            "SELECT s.source, s.benchmark, s.effort, s.run_date FROM scores s JOIN models m ON m.id = s.model_id"):
+        if (policy := policies.get(benchmark)) is not None and effort != policy:
+            continue
+        held = newest.get(source)
+        newest[source] = max(held, run_date) if held and run_date else held or run_date or None
+    return newest
+
+
 def board_standings(conn: sqlite3.Connection) -> dict[str, Any]:
     """The `/v1/boards` payload, without the API version the route adds. Raises ValueError on an
     unattributed source, a metric whose direction is not declared, or a source holding more than
@@ -107,6 +122,7 @@ def board_standings(conn: sqlite3.Connection) -> dict[str, Any]:
         grouped.setdefault(row.source, {}).setdefault(row.model, []).append(row)
 
     boards: list[dict[str, Any]] = []
+    dates = evidence_dates(conn)
     for source in sorted(grouped):
         (attribution,) = attributions_for([source], priced=False)  # raises on an unattributed source
         evidence = sorted((_evidence(rows) for rows in grouped[source].values()),
@@ -118,12 +134,11 @@ def board_standings(conn: sqlite3.Connection) -> dict[str, Any]:
             position = standings[-1]["position"] if tied else index + 1
             standings.append({"model": row.model, "position": position, "effort": row.effort})
         kept = [r for rows in grouped[source].values() for r in rows]
-        dated = [r.run_date for r in kept if r.run_date]
         benchmark, metric = shape[source]
         boards.append({
             "id": source, "benchmark": benchmark, "metric": metric,
             "ranking_effort": policies.get(benchmark),
-            "evidence_date": max(dated) if dated else None,
+            "evidence_date": dates.get(source),
             "observed_at": max(r.observed_at for r in kept)[:10],
             "attribution": attribution,  # a retired source's too, for an older release's artifact (#265 B2)
             "standings": standings,
