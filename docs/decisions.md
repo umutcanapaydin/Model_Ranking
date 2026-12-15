@@ -4638,6 +4638,7 @@ for the best model (M20-W5, `docs/research/m20-w5-family-probe.md` §4; the M20 
 **Amended by D-259 (2026-12-14)**: clause 1's "the primary first" -- a family is served led by its first board within 90 days when its primary's newest evidence is older (#649).
 **Amended by D-260 (2026-12-14)**: clause 1's "every board that measures its task" -- a family holding a board within 90 days is served without its boards older than 90 days (#649).
 **Amended by D-261 (2026-12-14)**: clause 1's table -- `coding`'s family is `swebench`, `arena_text_coding`, `arena_webdev`, `aider`; Epoch's SWE-bench copy stands outside (#649).
+**Amended by D-262 (2026-12-15)**: clause 1's table -- `coding`'s family is `arena_text_coding`, `arena_webdev`; SWE-bench and Aider stand outside (#653).
 
 ## D-189 — What a model is: a release its maker names, and an id that keeps its meaning
 
@@ -7444,3 +7445,38 @@ were scored differently. `tests/unit/test_coding_family_649.py` holds the family
 **Revisit when:** the engine's own coding answer moves off SWE-bench (the B path, filed apart), Terminal-Bench is
 ingested per version or Epoch reviews 4.1, or a third fresh coding board meets the criterion (MirrorCode waits with
 #645).
+**Amended by D-262 (2026-12-15)**: clause 2 -- `coding`'s engine answer ranks on `arena_text_coding`; `swebench` and `aider` leave the family (#653).
+
+## D-262 — `coding`'s engine answer ranks on Arena's coding board, its thresholds measured there
+
+**Owner ruling:** 2026-12-15, in chat, for #653 *(translated)*: "Solve the part the server can solve: the cards use the
+board that took the lead, recalibrate the thresholds on that board's scale. Acceptance, on the simulator with build 9:
+no 'best' recommendation anywhere on the coding screen rests on data older than 90 days. If a phone change is needed,
+separate it and put it on 1.2."
+**Amends** D-261 clause 2 and D-188 clause 1 (the `coding` row of its table) · from #653.
+
+**Context.** D-261 gave `coding` a family of two Arena boards, but the engine's own answer (`/v1/recommendations`: Best
+quality, Best value, Budget pick) still ranked on SWE-bench Verified, whose newest result is 2026-02-26; build 9 shows
+it one tap from the combined list, and it recommended Claude Opus 4.7. A budgeted question is not narrowed on 1.1.0
+for a reason that is not the server's: the app asks every question at `unlimited` (`ContentView.swift:96`, since
+M13-W3) and its reading of a question carries no price, so `/v1/recommendations` never receives a cap the question
+named. That half is the phone's, with #650 on the 1.2 list.
+
+**Decision.**
+1. **`coding` ranks on `Arena text (coding)`** (`arena_text_coding`, Elo), with `Arena WebDev` as its second
+   benchmark, shown as evidence only (REQ-CAT-003).
+2. **The family is `arena_text_coding`, `arena_webdev`.** `swebench` and `aider` leave it, as D-261 clause 2 said
+   they would, and stand outside every family: still built, still published on `/v1/boards`.
+3. **Thresholds, measured on the board of 2026-11-22** by the rule `web-dev` was sized with (M21-W1): `close_call`
+   is the median rating gap between ranked models whose published 95% intervals overlap, 9.6 Elo over 3,268 pairs of
+   234 models; `value_window` is four times it, 38.3 Elo, which leaves 8 models within reach of the leader. The floor
+   is derived from the served board (D-159). Record: `docs/research/issue-653-coding-calibration.json`.
+
+**Rationale.** The owner's ruling. The engine's answer and the phone's list then rest on the same fresh boards, and a
+threshold measured on another board's percentage scale means nothing on an Elo scale (D-105).
+
+**Mitigation if violated:** the engine's coding cards rank on a board that stopped in February and recommend spring
+models beside a combined list of December ones. #653's red test holds the spec and the served cards.
+
+**Revisit when:** `arena_text_coding` stops publishing for 90 days, a third fresh coding board meets D-261 clause 3,
+or 1.2 sends the question's price cap (#650).
