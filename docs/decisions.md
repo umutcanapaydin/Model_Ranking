@@ -4639,6 +4639,7 @@ for the best model (M20-W5, `docs/research/m20-w5-family-probe.md` §4; the M20 
 **Amended by D-260 (2026-12-14)**: clause 1's "every board that measures its task" -- a family holding a board within 90 days is served without its boards older than 90 days (#649).
 **Amended by D-261 (2026-12-14)**: clause 1's table -- `coding`'s family is `swebench`, `arena_text_coding`, `arena_webdev`, `aider`; Epoch's SWE-bench copy stands outside (#649).
 **Amended by D-262 (2026-12-15)**: clause 1's table -- `coding`'s family is `arena_text_coding`, `arena_webdev`; SWE-bench and Aider stand outside (#653).
+**Amended by D-263 (2026-12-18)**: clause 1's table -- `agentic-coding` and `computer-use` hold `terminalbench_4_1`, Terminal-Bench's 4.1.0 runs, in `terminalbench_4`'s place (#654).
 
 ## D-189 — What a model is: a release its maker names, and an id that keeps its meaning
 
@@ -4993,6 +4994,7 @@ darkens `abstract` and `agentic-coding`, which their ruling of 2026-10-12 refuse
 licence.
 
 **Amended by D-216 (2026-10-21)**: clauses 1 and 2 -- DeepSWE moves to Datacurve's own leaderboard, which needs no token (`datacurve_deepswe`), which takes `epoch_deepswe_external`'s place in `agentic-coding`'s family (#265).
+**Amended by D-263 (2026-12-18)**: Terminal-Bench is read as its 4.1.0 board only (`terminalbench_4_1`); `terminalbench_4`, which ranked 4.0.0 and unversioned runs beside 4.1.0 ones, is removed (#654).
 
 ## D-195 — D-189 applied to #232's candidates; GPT-5.6's Pro is a mode, not a release
 
@@ -7115,6 +7117,7 @@ The real refresh on a copy of the served state of 2026-11-12 publishes, and its 
 **Revisit when:** a second board grows by submissions (it gets its own entry and reason), Terminal-Bench 4.0
 removes a served row (its nights are then judged as before, and refused at over a quarter), or a night publishes an
 arrival later shown not to be the publisher's.
+**Amended by D-263 (2026-12-18)**: clause 1 -- the one submission board is `terminalbench_4_1` (#654).
 
 ## D-254 — v1.1.0 is offered in every App Store territory but mainland China
 
@@ -7446,6 +7449,7 @@ were scored differently. `tests/unit/test_coding_family_649.py` holds the family
 ingested per version or Epoch reviews 4.1, or a third fresh coding board meets the criterion (MirrorCode waits with
 #645).
 **Amended by D-262 (2026-12-15)**: clause 2 -- `coding`'s engine answer ranks on `arena_text_coding`; `swebench` and `aider` leave the family (#653).
+**Amended by D-263 (2026-12-18)**: clause 1 -- `agentic-coding` and `computer-use` keep Terminal-Bench as its 4.1.0 board, `terminalbench_4_1`; it stays out of `coding` (#654).
 
 ## D-262 — `coding`'s engine answer ranks on Arena's coding board, its thresholds measured there
 
@@ -7480,3 +7484,41 @@ models beside a combined list of December ones. #653's red test holds the spec a
 
 **Revisit when:** `arena_text_coding` stops publishing for 90 days, a third fresh coding board meets D-261 clause 3,
 or 1.2 sends the question's price cap (#650).
+
+## D-263 — Terminal-Bench is read as its 4.1.0 board only, under a new id
+
+**Owner ruling:** 2026-12-15, in chat, for #654 *(translated)*: "Take only the 4.1 runs; set the 4.0.0 and unversioned
+runs apart. Give a dry run of how the agentic-coding and computer-use lists change."
+**Amends** D-194 (Terminal-Bench's board), D-253 clause 1, D-261 clause 1 and D-188 clause 1 (the `agentic-coding` and
+`computer-use` rows of its table) · from #654.
+
+**Context.** `terminalbench_4` ranks every submission file in `harbor-framework/terminal-bench/leaderboard/submissions`
+as one order, labelled "Terminal-Bench 4.0". On 2026-12-18 the directory held 81 files: 38 declare
+`"leaderboard": "4-1-0"`, 4 declare `"4-0-0"`, and 39 declare none (the repository's `leaderboard/leaderboard.yaml` is
+`4-0-0`). Terminal-Bench 4.1.0 (2026-11-03) fixes 23 of the 30 scoring defects Epoch's review of 4.0.0 lists (Flawed,
+2026-09-04): runs of the two versions were scored on different task sets. Dropping 20 of the board's 55 ranked models
+in place would be refused by the night's own-board and roster guards (D-128, D-159), which no accepted cut excuses; a
+board seen for the first time is a board returning (D-164 clause 3).
+
+**Decision.**
+1. **`terminalbench_4_1`** ("Terminal-Bench 4.1") is read from the same repository and keeps only the files that
+   declare `"leaderboard": "4-1-0"`. A file of another version, or of none, is skipped and counted.
+2. **`terminalbench_4` is removed** (`board_tables.REMOVED_SOURCES`, D-249): no build writes it, and the public
+   artifact leaves out what an older release built of it.
+3. `computer-use` ranks on `terminalbench_4_1`; `agentic-coding` and `computer-use` hold it in their families in
+   `terminalbench_4`'s place; it is the one submission board (D-253). Terminal-Bench stays out of `coding`: Epoch has
+   not reviewed 4.1.0, 7 of the 30 defects are still open, and the board does not rank the newest models of every
+   leading developer (Claude Opus 5.5 has no 4.1.0 run), so it fails D-261 clause 3 (b).
+4. `computer-use`'s thresholds are measured on the 4.1.0 board by D-194 clause 4's rule:
+   - `close_call` is 3.2: twice the median of the 38 files' `accuracy_ci95_half_width` / 1.96, which is 1.577.
+   - `value_window` is 10.0.
+   - The record is `docs/research/issue-654-computer-use-calibration.json`.
+
+**Rationale.** The owner's ruling. One version per board, named by its version; the new id lets the first night publish
+under the guards as they stand, rather than loosening them for one board.
+
+**Mitigation if violated:** a board that ranks runs scored on different task sets as one order, under a label that
+names only one of them, decides the top of `computer-use` and stands in `agentic-coding`'s list.
+
+**Revisit when:** Terminal-Bench publishes a next version (a new board, the same way), Epoch reviews 4.1.0, or
+the 4.1.0 board ranks the newest models of the leading developers (then `coding` may weigh it, D-261 clause 3).
