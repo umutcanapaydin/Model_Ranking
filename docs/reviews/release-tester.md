@@ -2860,3 +2860,31 @@ Undated and future-dated boards stay in the list and never make a family fresh o
 - **M36** criterion 3 had no citing test in the author's range: the owner's statement that web-dev, computer-use and agentic-coding keep their lists, and that computer-use loses `osworld_verified`, was unproven. MINOR: closed by `tests/unit/test_other_surfaces_keep_lists_649.py` (`c24b93a`).
 - **L26** `src/app/adapter/main.py:1537`: no test covers an empty artifact (no `observed_at` anchor) serving `coding` as declared with `stale_boards: []`. LOW, no user sees it (the served artifact is never empty); not worked.
 
+
+## Delta 2026-12-18 (#653, D-262) (c24b93a..2e2d1b4)
+
+**Range:** `c24b93a..2e2d1b4`; code: `src/app/workflows/categories.py`, `src/app/workflows/families.py`; the rest of the range is the ADR D-262, the red test, 30 moved test files and review records.
+**Verdict: MINOR**, 0 BLOCKING. Reviewed head: 45490372ca98f1506df2b1567a30a77bfdadc389
+**Independent:** yes
+**Seat:** `seat-tester-653` on `review/release-delta-1218-tester`, own `.venv` (`make install`). My one test commit is on top of the tip `2e2d1b4`.
+
+### Acceptance criteria mapped to citing tests
+
+- (1) `coding` ranks on `arena_text_coding`, thresholds measured on it, cards rest on that board's data: `tests/unit/test_coding_cards_653.py:25` (primary source, benchmark, `elo`, `Elo`, secondary Arena WebDev, window 38.3, close call 9.6), `:61` (route `/v1/recommendations?task=coding`: Best quality is Arena's leader, which SWE-bench ranks last; `2026-02-26` appears nowhere in the answer; the seed's SWE-bench rows are dated February so a fall-back to them would show); `tests/unit/test_categories.py:467` (`coding` names `arena_text_coding`). GREEN. The calibration record `docs/research/issue-653-coding-calibration.json` is data, read as the test's source for 38.3 and 9.6.
+- (2) `coding`'s family is the two Arena boards; `swebench` and `aider` stand outside and stay published: `test_coding_cards_653.py:34` (family tuple, both in `OUTSIDE_FAMILIES`), `tests/unit/test_coding_family_649.py` (updated), `tests/unit/test_families.py` (every board stands in a family or outside, second benchmark inside the family); `swebench` on `/v1/boards`: `tests/unit/test_other_surfaces_unchanged_653.py` (mine) and `tests/unit/test_stale_boards_left_out_649.py:101`. Aider is held by its `OUTSIDE_FAMILIES` entry only: the seed holds no Aider rows, so no test sees it on `/v1/boards` (L27). GREEN.
+- (3) No other surface changes: NO citing test in the author's range (M37). I wrote `tests/unit/test_other_surfaces_unchanged_653.py`, a snapshot of all 17 other surfaces' spec (source, benchmark, metric, unit, second, window, close call) and family taken from `c24b93a` by importing the two files from that commit. GREEN, committed.
+- (4) Moved fixtures still test what they say: read the diffs of `test_refresh.py`, `test_submission_boards.py`, `test_accepted_additions.py`, `test_floor_served.py`, `test_refresh_carry.py`, `test_api_v1.py`. Each moved fixture changes the board name, source and metric only (and `elo()` for a score a test compares); the INV assertions are unchanged. The pins (`pin_coding_to_swe_bench`, 17 files) restore the pre-D-262 spec by `dataclasses.replace` for a test that runs a real build fed by the SWE-bench fakes; the fault injection below shows the guard tests still go red under a pin. One weaker spot: `test_health_covers_every_source_behind_the_benchmark...` reads a locally rebuilt SWE-bench spec, which keeps its meaning.
+
+### Suite
+
+The 30 touched test files: 565 passed (20 s, `-n 6`, no coverage). My file: 2 passed. The commit hook's `make check-fast` (the whole suite, parallel) then PASSED in 401.9 s on the tree with my commit. My own `tests` run under `-n 8` stalled at 43% twice (idle workers, no pytest-timeout installed); the hook's run did not, so I read that as my invocation, not the tree. I did not run the Swift tests (the app is not in this range).
+
+### Fault injection (inject, run the named files, restore in place, md5 equal after each)
+
+KILLED: `coding` primary source back to `swebench` (2 red); `close_call` 9.6 to 1.5 (1 red); `value_window` 38.3 to 6.0 (1 red); `swebench` put back into `coding`'s family (4 red); `swebench` dropped from `OUTSIDE_FAMILIES` (3 red); the row-level guard `lost >= len(was) * MAX_SURFACE_LOSS` to `>` over the six guard files (1 red: the quarter-loss test of `test_floor_served.py`, through the pin); the blind-surface guard `was and not now` disabled (2 red). One STAYED GREEN: the surface-count guard `now <= was * (1 - MAX_SURFACE_LOSS)` to `<` alone (85 passed): the exactly-a-quarter case is also refused by the row-level guard, so each of the two catches it alone. Both flipped together turn `test_a_loss_of_exactly_a_quarter_is_refused` red (1 failed, 84 passed). That is a redundancy, not a vacuous pin (L29).
+
+### Findings
+
+- **M37** criterion 3 had no citing test in the author's range. MINOR: closed by `tests/unit/test_other_surfaces_unchanged_653.py` (my commit).
+- **L27** no test sees Aider on `/v1/boards`: the seed has no Aider rows. LOW, a board only the app reads by name; not worked.
+- **L28** `src/app/workflows/refresh.py:951` and `:801` guard the same exactly-a-quarter boundary, so a flip of either alone stays green. LOW, no user sees it; the pair is held together.
