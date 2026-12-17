@@ -31,7 +31,7 @@ def _arrive(count: int, *, second_name: int | None = None) -> Change:
     """`count` models neither board had, one row each on both boards (`Fresh 0`..). With `second_name`, that
     model also arrives under a second name, `Fresh <n> (alt)`, on both boards."""
     def change(conn: sqlite3.Connection) -> None:
-        for source, benchmark, metric, harness in (("swebench", "SWE-bench Verified", "% resolved", "none"),
+        for source, benchmark, metric, harness in (("arena_text_coding", "Arena text (coding)", "elo", "none"),
                                                    (SLICE.source, SLICE.benchmark, "elo", "arena-crowd")):
             names = [(f"fresh-{i}", f"Fresh {i}") for i in range(count)]
             if second_name is not None:
@@ -268,7 +268,7 @@ def _arrive_ranked(count: int) -> Change:
             conn.execute("INSERT OR IGNORE INTO px_median (model_id, in_m, out_m) VALUES (?, 2.0, 6.0)", (model,))
             conn.execute(
                 "INSERT INTO scores (model_id, raw_name, source, benchmark, metric, score, harness, effort,"
-                " source_url, observed_at) VALUES (?, ?, 'swebench', 'SWE-bench Verified', '% resolved', 50,"
+                " source_url, observed_at) VALUES (?, ?, 'arena_text_coding', 'Arena text (coding)', 'elo', 50,"
                 " 'none', 'unspecified', 'fixture://x', 't')", (model, f"Fresh {i}"))
     return change
 

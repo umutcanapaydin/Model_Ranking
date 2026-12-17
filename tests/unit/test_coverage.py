@@ -24,6 +24,15 @@ from app.workflows.registry import reconcile_plans
 from app.workflows.schema import connect
 from app.workflows.subscribe import plan_ranking
 
+from .coding_board import pin_coding_to_swe_bench
+
+
+@pytest.fixture(autouse=True)
+def _coding_on_swe_bench(monkeypatch: pytest.MonkeyPatch) -> None:
+    """D-262 (#653): this file tests the coverage report on SWE-bench Verified, `coding`'s board before D-262."""
+    pin_coding_to_swe_bench(monkeypatch)
+
+
 PLANS = """
 schema: 1
 staleness_days: 30

@@ -24,7 +24,14 @@ from app.workflows.categories import CATEGORIES
 from app.workflows.rank import category_ranking
 from app.workflows.recommend import pareto_frontier, secondary_age_days
 
+from .coding_board import pin_coding_to_swe_bench
 from .test_api_v1 import _seeded_db
+
+
+@pytest.fixture(autouse=True)
+def _coding_on_swe_bench(monkeypatch: pytest.MonkeyPatch) -> None:
+    """D-262 (#653): this file tests the uncertainty contract on SWE-bench Verified, `coding`'s board before D-262."""
+    pin_coding_to_swe_bench(monkeypatch)
 
 
 @pytest.fixture()
@@ -266,7 +273,6 @@ def test_the_recommendations_route_did_not_gain_a_field(seeded: Path) -> None:
     assert served["answers"]
     for answer in served["answers"]:
         assert set(answer) == ANSWER_KEYS, set(answer) ^ ANSWER_KEYS
-
 
 
 def test_every_surface_publishes_the_floor_it_recommends_from(

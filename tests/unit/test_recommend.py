@@ -25,6 +25,15 @@ from app.workflows.recommend import (
 from app.workflows.registry import reconcile
 from app.workflows.schema import connect
 
+from .coding_board import pin_coding_to_swe_bench
+
+
+@pytest.fixture(autouse=True)
+def _coding_on_swe_bench(monkeypatch: pytest.MonkeyPatch) -> None:
+    """D-262 (#653): this file tests the engine's rules on SWE-bench Verified, `coding`'s board before D-262."""
+    pin_coding_to_swe_bench(monkeypatch)
+
+
 PRICING = json.dumps(
     {
         "claude-4-5-opus": {

@@ -23,7 +23,7 @@ TODAY = dt.date(2026, 12, 14)
 
 def test_codings_family_holds_both_arena_coding_boards_and_not_epochs_swe_bench_copy() -> None:
     family = families.FAMILIES["coding"]
-    assert family == ("swebench", "arena_text_coding", "arena_webdev", "aider")
+    assert family == ("arena_text_coding", "arena_webdev")  # D-262 (#653): SWE-bench and Aider left it
     assert "epoch_swe_bench_verified" in families.OUTSIDE_FAMILIES
     assert "terminalbench_4" not in family  # D-261 clause 1
 
@@ -62,4 +62,4 @@ def test_coding_is_served_its_two_fresh_arena_boards_so_build_9_draws_a_combined
     coding = {c["id"]: c for c in client.get("/v1/categories").json()["categories"]}["coding"]
     assert coding["boards"] == ["arena_text_coding", "arena_webdev"]
     assert coding["primary_board"] == "arena_text_coding"
-    assert coding["stale_primary"] == "swebench"
+    assert coding["stale_primary"] is None  # D-262 (#653): the declared primary is the fresh Arena board

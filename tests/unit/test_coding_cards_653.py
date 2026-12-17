@@ -54,6 +54,7 @@ def client(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Tes
         " WHERE s.source = 'swebench' AND s.model_id IS NOT NULL GROUP BY s.model_id ORDER BY MAX(s.score) DESC")]
     swe_leader, arena_leader = ranked[0], ranked[-1]
     conn.execute("UPDATE scores SET run_date = '2026-02-26' WHERE source = 'swebench'")
+    conn.execute("DELETE FROM scores WHERE source = 'arena_text_coding'")  # the seed's own Arena rows; dated here
     for model, elo in ((arena_leader, 1560.0), (swe_leader, 1500.0)):
         conn.execute(
             "INSERT INTO scores (raw_name, model_id, benchmark, metric, score, harness, effort, run_date, source, "

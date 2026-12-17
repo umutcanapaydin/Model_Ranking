@@ -20,12 +20,15 @@ from fastapi.testclient import TestClient
 
 from app.workflows import families
 
+from .coding_board import pin_coding_as_d261
+
 TODAY = dt.date(2026, 12, 14)
 FABRICATED = ("fab_primary", "fab_stale_second", "fab_fresh_third")
 
 
 def _days_ago(days: int) -> str:
     return (TODAY - dt.timedelta(days=days)).isoformat()
+
 
 
 def test_a_stale_primary_gives_way_to_the_familys_first_fresh_board() -> None:
@@ -82,10 +85,12 @@ def client(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> TestClien
 
     from .test_api_v1 import _seeded_db
 
+    pin_coding_as_d261(monkeypatch)
     db = tmp_path / "pipeline.db"
     _seeded_db(db)
     conn = connect(str(db))
     model = conn.execute("SELECT model_id FROM scores WHERE source = 'swebench' AND model_id IS NOT NULL").fetchone()[0]
+    conn.execute("DELETE FROM scores WHERE source = 'arena_text_coding'")  # the seed's own (D-262); dated here
     conn.execute("UPDATE scores SET run_date = ? WHERE source = 'swebench'", (_days_ago(291),))
     conn.execute(
         "INSERT INTO scores (raw_name, model_id, benchmark, metric, score, harness, effort, run_date, source, "
@@ -127,10 +132,12 @@ def test_the_categories_judge_age_against_the_artifacts_anchor_not_the_wall_cloc
 
     from .test_api_v1 import _seeded_db
 
+    pin_coding_as_d261(monkeypatch)
     db = tmp_path / "pipeline.db"
     _seeded_db(db)
     conn = connect(str(db))
     model = conn.execute("SELECT model_id FROM scores WHERE source = 'swebench' AND model_id IS NOT NULL").fetchone()[0]
+    conn.execute("DELETE FROM scores WHERE source = 'arena_text_coding'")  # the seed's own (D-262); dated here
     conn.execute(
         "INSERT INTO scores (raw_name, model_id, benchmark, metric, score, harness, effort, run_date, source, "
         "source_url, observed_at) VALUES ('fresh', ?, 'Arena text (coding)', 'elo', 1500, 'none', 'unspecified', "

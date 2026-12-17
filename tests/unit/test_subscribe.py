@@ -15,6 +15,15 @@ from app.workflows.registry import reconcile_plans
 from app.workflows.schema import connect
 from app.workflows.subscribe import plan_ranking, recommend_subscription
 
+from .coding_board import pin_coding_to_swe_bench
+
+
+@pytest.fixture(autouse=True)
+def _coding_on_swe_bench(monkeypatch: pytest.MonkeyPatch) -> None:
+    """D-262 (#653): this file tests the subscription recommender's rules (REQ-REC-007/-008) on SWE-bench Verified, `coding`'s board before D-262."""
+    pin_coding_to_swe_bench(monkeypatch)
+
+
 # Registry-matchable names on purpose: Gemini 3.1 Pro -> gemini-3.1-pro,
 # Claude 4.5 Opus -> claude-4.5-opus, GPT-5 -> gpt-5. "Mystery Model X" matches nothing.
 DOC = """

@@ -34,7 +34,15 @@ from app.workflows.refresh import (
 )
 from app.workflows.sources import RemoteSource
 
+from .coding_board import pin_coding_to_swe_bench
 from .test_build import PRICING, _sources
+
+
+@pytest.fixture(autouse=True)
+def _coding_on_swe_bench(monkeypatch: pytest.MonkeyPatch) -> None:
+    """D-262 (#653): this file tests the refresh's carry and expiry rules (D-156) through a real build whose `coding` reads SWE-bench Verified, its board before D-262."""
+    pin_coding_to_swe_bench(monkeypatch)
+
 
 MOVED_PRICING = PRICING.replace("1.25e-06", "1.5e-06")  # one real price move: the digest changes
 

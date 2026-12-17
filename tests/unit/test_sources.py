@@ -153,6 +153,8 @@ def test_every_source_a_category_names_as_primary_exists_in_the_registry() -> No
         {source.name for source in REMOTE_SOURCES}
         | {b.name for b in LOCAL_BUNDLES}
         | {b.source_name for b in EPOCH_BOARDS}
+        # D-262 (#653): `coding` ranks on an Arena slice, which the build reports per board (`_ingest_slices`).
+        | {s.source_name for s in ARENA_SLICES}
     )
     unknown = {
         task: spec.primary_source

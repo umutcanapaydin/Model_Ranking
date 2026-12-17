@@ -20,6 +20,7 @@ from fastapi.testclient import TestClient
 from app.workflows import families
 from app.workflows.families import FAMILIES
 
+from .coding_board import pin_coding_as_d261
 from .test_api_v1 import _seeded_db
 
 HOSTILE = "<script>alert(1)</script>"
@@ -96,6 +97,7 @@ def test_no_artifact_to_date_serves_no_stale_boards(
 def test_the_route_serves_only_declared_ids_when_a_hostile_row_makes_a_family_fresh(
     tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    pin_coding_as_d261(monkeypatch)  # D-262 (#653): the real case D-260 was found on
     db = tmp_path / "pipeline.db"
     _seeded_db(db)
     with sqlite3.connect(db) as conn:

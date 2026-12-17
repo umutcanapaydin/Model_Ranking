@@ -48,8 +48,10 @@ def test_the_five_epoch_boards_the_owner_ruled_are_declared_like_gpqa() -> None:
 def test_the_uncovered_set_is_every_declared_board_no_surface_ranks_on() -> None:
     uncovered = {board.source for board in boards.uncovered()}
     assert set(NEW_EPOCH) <= uncovered
-    assert {s.source_name for s in ARENA_SLICES} <= uncovered
     used = {spec.primary_source for spec in CATEGORIES.values()}
+    # D-262 (#653): `coding` ranks on the slice `arena_text_coding`, so every OTHER slice is uncovered.
+    assert {s.source_name for s in ARENA_SLICES} - used <= uncovered
+    assert "arena_text_coding" in used
     assert not uncovered & used, "a board a surface ranks on is fingerprinted twice"
     assert "epoch_gpqa" not in uncovered  # `expert` ranks on it
 

@@ -22,6 +22,14 @@ import pytest
 from app.clients import epoch_bundle
 from app.clients.protocols import SourceError
 
+from .coding_board import pin_coding_to_swe_bench
+
+
+@pytest.fixture(autouse=True)
+def _coding_on_swe_bench(monkeypatch: pytest.MonkeyPatch) -> None:
+    """D-262 (#653): this file tests the Epoch bundle's failure handling through a real build whose `coding` reads SWE-bench Verified, its board before D-262."""
+    pin_coding_to_swe_bench(monkeypatch)
+
 
 def _zip(members: dict[str, bytes], *, symlink: str | None = None) -> bytes:
     buffer = io.BytesIO()

@@ -19,6 +19,8 @@ from fastapi.testclient import TestClient
 
 from app.workflows import families
 
+from .coding_board import pin_coding_as_d261
+
 TODAY = dt.date(2026, 12, 14)
 FABRICATED = ("fab_primary", "fab_stale_second", "fab_fresh_third", "fab_undated_fourth")
 
@@ -70,10 +72,12 @@ def client(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> TestClien
 
     from .test_api_v1 import _seeded_db
 
+    pin_coding_as_d261(monkeypatch)  # D-262 (#653): the real case D-260 was found on
     db = tmp_path / "pipeline.db"
     _seeded_db(db)
     conn = connect(str(db))
     model = conn.execute("SELECT model_id FROM scores WHERE source = 'swebench' AND model_id IS NOT NULL").fetchone()[0]
+    conn.execute("DELETE FROM scores WHERE source = 'arena_text_coding'")  # the seed's own (D-262); dated here
     conn.execute("UPDATE scores SET run_date = ? WHERE source = 'swebench'", (_days_ago(291),))
     conn.execute(
         "INSERT INTO scores (raw_name, model_id, benchmark, metric, score, harness, effort, run_date, source, "
