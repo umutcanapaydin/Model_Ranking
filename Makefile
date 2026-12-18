@@ -73,7 +73,7 @@ need = @command -v $(1) >/dev/null 2>&1 || { echo "$(1) not installed: cannot $(
 
 # Every target is declared phony. `conformance` is also a directory: undeclared, make called the
 # target "up to date" and never ran it, so `make gate` skipped the whole conformance suite.
-.PHONY: help ui-test install lock test lint format typecheck check check-fast check-red check-docs swift-build-tests pytest-collect check-fast-config ci-liveness gate falsify conformance shell-dialect secrets deps slopsquat run clean standup bootstrap-check cold-start journey smoke-deps closes closure-check wave-check export-project labels hooks install-check check-records check-records-selftest coverage-floor swift-test swift-test-parallel client-decls wave-check-all harvest-context harvest-context-check run-check session-check mode review-need closing-keywords deploy-check guard-pin ci-diff gate-ok next-adr review-need-branch model-tier findings-check prune-merged owner-bundle doctor cost cost-advise leak-scan
+.PHONY: help ui-test install lock test lint format typecheck check check-fast check-red check-docs check-edit check-commit swift-build-tests pytest-collect check-fast-config ci-liveness gate falsify conformance shell-dialect secrets deps slopsquat run clean standup bootstrap-check cold-start journey smoke-deps closes closure-check wave-check export-project labels hooks install-check check-records check-records-selftest coverage-floor swift-test swift-test-parallel client-decls wave-check-all harvest-context harvest-context-check run-check session-check mode review-need closing-keywords deploy-check guard-pin ci-diff gate-ok next-adr review-need-branch model-tier findings-check prune-merged owner-bundle doctor cost cost-advise leak-scan
 
 help:  ## this list, generated from the annotation on each target (a hand-written list drifts)
 	@grep -hE '^[a-zA-Z0-9_.-]+:[^#]*## ' $(MAKEFILE_LIST) | sort \
@@ -234,6 +234,19 @@ check-red: install  ## a declared red test commit's gate: check-fast without the
 
 check-docs: install  ## a docs-only commit's gate: check-fast without the Swift tests and the compiled gate, which read no Markdown
 	@$(PY) scripts/check_fast.py --make "$(MAKE)" --without swift-test client-decls
+
+# D-264 (#660, the owner's speed ruling of 2026-12-14): the post-edit hook's check and a code commit's gate. `make gate`
+# before every push and CI still run everything.
+check-edit: install  ## the post-edit hook's check (D-264): a document runs the record checks, any other file lint and types
+	@if [ "$(CHECK_FAST_ARGS)" = "--only-records" ]; then $(PY) scripts/check_fast.py --make "$(MAKE)" --only-records; \
+	else $(MAKE) --no-print-directory -o install lint typecheck && echo "check-edit PASS: lint and types (the tests run at the commit, everything at the push)"; fi
+
+check-commit: install  ## a code commit's gate (D-264): check-fast without the test and Swift legs, then the tests the staged files reach; check-fast when they cannot be mapped
+	@sel=`$(PY) -B scripts/changed_tests.py`; rc=$$?; \
+	if [ $$rc -ne 0 ] || [ "$$sel" = ALL ]; then echo "check-commit: running the whole of check-fast"; $(PY) scripts/check_fast.py --make "$(MAKE)"; \
+	else $(PY) scripts/check_fast.py --make "$(MAKE)" --without test swift-test client-decls || exit 1; \
+	if [ -n "$$sel" ]; then MODEL_RANKING_REQUIRE_ARTIFACT=1 $(OFFLINE_RUN) $(PY) -m pytest -q -n auto --no-cov -p no:cacheprovider $$sel || exit 1; fi; \
+	echo "check-commit PASS: check-fast without the test and Swift legs, and the tests the staged files reach"; fi
 
 #: check-red's builds (the fixes review's round 2, M1): a red commit's tests fail by design, so none runs, but
 #: its code and its tests must still compile and collect. `swift build --build-tests` runs as `swift test` does
