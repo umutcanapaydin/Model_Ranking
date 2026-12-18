@@ -118,9 +118,11 @@ def _newest_job_date(board: dict[str, Any]) -> str | None:
     # age out of its family (the release Security delta 2026-12-18f's M40).
     try:
         finished_at = dt.datetime.fromisoformat(found.group(0).replace("Z", "+00:00"))
-    except ValueError:
+        # An instant whose UTC day leaves the calendar (`0001-01-01T00:00:00+23:59`) overflows: undated, never an
+        # error out of the parser, which would end the whole night's build (the re-verify 2026-12-18f's M41).
+        day = finished_at.astimezone(dt.UTC).date()
+    except (ValueError, OverflowError):
         return None
-    day = finished_at.astimezone(dt.UTC).date()
     return day.isoformat() if day <= dt.datetime.now(dt.UTC).date() else None
 
 
