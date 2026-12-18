@@ -2124,3 +2124,10 @@ taken out, and its failures as the ones to avoid; a search of the decisions woul
 - Watched fail: the transitive walk and the conftest rule each turned their test red when removed; the conftest case needed a fixture of its own, because an unreached module already fell to ALL.
 - The hook's allowed-gate list and the gate must move together, so they are one owner bundle; the branch carries only what nothing calls yet. The Security-Reviewer's first round was BLOCKING (B1): the four-file bundle left `post-rewrite`, three tests and AGENTS.md behind, so applying it turned `make gate` red. Rebuilt as nine files and verified applied: conformance 51/51, the suite 5968 passed. M1-M4 fixed on the branch (the hooks pass the staged paths; the invariant tests always run; a conftest's test helpers run all; globbing off).
 - Lesson: a narrowed check needs its own fail-closed cases watched red one by one; a second rule that also yields ALL hides the first.
+
+## 2026-12-18 · enhancement/speed-commit-gate-main — the D-264 speed work on main's line, ahead of Terminal-Bench (#660)
+- The old branch (#661) sat on #659's Terminal-Bench 4.1 work, which the owner held back from main; the ten speed commits were cherry-picked onto main (`f563968`), conflicts only in records (#659's own decision, its process-log entry and a `docs/later.md` line, dropped).
+- The owner's bundle commit `1fe06f9` is byte-identical to the patch reviewed PASS (`d8dc70c3`); the Security-Reviewer compared it with `cmp`.
+- Release deltas on 6fdc45a..head: Tester MINOR (M41, an empty index or an unparseable file must run everything, closed by a test); Security PASS (M38, the selector's and the gate's code-directory lists compared by a test).
+- The Tester's seat could not commit: `core.hooksPath` is an absolute path to the main checkout, so every worktree ran the main checkout's commit-msg, which predated `check-commit`; the speed branch moved into the main checkout to fix it.
+- Lesson: a hook path that names one checkout gives every worktree that checkout's hooks; a branch that changes a hook is tested only once that checkout is on it.
