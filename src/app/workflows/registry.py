@@ -943,14 +943,30 @@ def _undated(written: str, model_id: str) -> str:
     return undated if bare is not None and bare.model_id == model_id else written
 
 
-def _derived_display(model_id: str, names: list[str], *, media: bool = False,
+def _capitalised(chosen: str, model_id: str, *, media: bool, priced: bool) -> str:
+    """A lower-case name, capitalised word by word for a media model (#544) or a priced one (#647); else as it is."""
+    if chosen == chosen.lower() and (media or (priced and not _DOTTED_WORDS.search(chosen))):
+        return _media_words(chosen, model_id)
+    return chosen
+
+
+#: #647: a slug whose words are joined by dots (`global.amazon.ergo-1.0`, a host's route) is not capitalised into a
+#: name: it would read `Global.amazon.ergo 1.0`. It keeps its spelling, and its split is #657's.
+_DOTTED_WORDS = re.compile(r"[a-z]\.[a-z]", re.IGNORECASE)
+
+
+def _derived_display(model_id: str, names: list[str], *, media: bool = False, priced: bool = False,
                      joined: set[str] | frozenset[str] = frozenset()) -> str:
     """The table's name when it has one (#112); else a board's own spelling when one has it
     (`GPT-6 Astra`), else the shortest, else the id.
 
     A candidate is only the name's last route segment, bounded to 64 characters of a closed
     alphabet, and it must READ AS THE SAME MODEL through the grammar. Taken verbatim, a score's
-    name served "Visit evil.example ... /zeta 9" as a model name, with no length bound (MAJOR-1)."""
+    name served "Visit evil.example ... /zeta 9" as a model name, with no length bound (MAJOR-1).
+
+    #647: a priced model whose every spelling is a lower-case slug (`openrouter/tencent/hy4-flash`) is served under
+    its own words capitalised (`Hy4 Flash`), as a media id is (#544). A model with no price keeps its board's own
+    spelling (D-258 clause 2)."""
     if model_id in DISPLAY_NAMES:
         return DISPLAY_NAMES[model_id]
     # D-258 clause 3: a name joined to this model because it only lacks the version this id adds (`Muse Ember`
@@ -982,7 +998,7 @@ def _derived_display(model_id: str, names: list[str], *, media: bool = False,
     if spaced:
         return claude_word_order(spaced[0])
     chosen = min(candidates, key=lambda n: (len(n), n)) if candidates else model_id
-    return _media_words(chosen, model_id) if media and candidates and chosen == chosen.lower() else chosen
+    return _capitalised(chosen, model_id, media=media, priced=priced) if candidates else chosen
 
 
 #: The words the registry's own names capitalise other than as a plain capitalised word (`MiniMax`,
@@ -1218,6 +1234,11 @@ _HOST_WORD = r"together|fireworks|fw|self-hosted"
 _QUANT_BRACKET = re.compile(rf"\s*+\(\s*+(?:{_QUANT_WORD})\s*+\)", re.IGNORECASE)
 _AFFIX_WORD = re.compile(rf"[-_\s]++(?:{_QUANT_WORD}|{_HOST_WORD})(?=[-_\s(]|\Z)", re.IGNORECASE)
 _HOST_HEAD = re.compile(rf"\A(?:{_HOST_WORD})[-_\s/]++", re.IGNORECASE)
+#: #648 (the owner's rule, 2026-12-14): whatever follows a quantization word is a host's affix -- `hy4-fp8-modal`, a
+#: host no list names -- so the name up to that word is the model, when that model is registered. No host word is
+#: added for it: a host list is a list nobody keeps. With no registered model there, the name stands as itself and
+#: the pair is listed as a possible duplicate.
+_QUANT_THEN_MORE = re.compile(rf"[-_\s]++(?:{_QUANT_WORD})[-_\s]++(?=\S)", re.IGNORECASE)
 _SIZE_WORD = re.compile(r"[-_\s]++\d++(?:\.\d+)?[bm](?:[-_\s]++a\d+(?:\.\d+)?b)?(?=[-_\s(]|\Z)", re.IGNORECASE)
 _HEAD_WORD = re.compile(r"\A([A-Za-z][A-Za-z0-9]*+)[-_\s]++(?=\S)")
 #: A maker's other name for its own models, a named entry with its reason (AGENTS.md 3.5): the one brand pair a
@@ -1242,6 +1263,12 @@ def _affix_forms(part: str) -> tuple[str, str]:
     return text, _SIZE_WORD.sub("", text)
 
 
+def _before_quantization(part: str) -> str | None:
+    """#648: `part` up to a quantization word that has more words after it, or None when it has none."""
+    found = _QUANT_THEN_MORE.search(_HOST_HEAD.sub("", _QUANT_BRACKET.sub("", part)))
+    return _HOST_HEAD.sub("", _QUANT_BRACKET.sub("", part))[:found.start()] if found else None
+
+
 def _size_key(form: str) -> str:
     """A parameter size's total, as a key: `-550B-A55B` and `-550b` are both `550b`."""
     found = _SIZE_WORD.search(form)
@@ -1249,12 +1276,14 @@ def _size_key(form: str) -> str:
     return total.group(0) if total else ""
 
 
-def _affix_targets(pending: _Pending, targets: set[str]) -> tuple[dict[str, str], dict[str, dict[str, str]]]:
-    """Each staged score id's certain affix parent, and for each target the staged ids -- scored or priced, read
-    from their board names and their price aliases' last segments -- that reach it only by dropping a size, each
-    with that size."""
+def _affix_targets(pending: _Pending, targets: set[str]) -> tuple[dict[str, str], dict[str, dict[str, str]], list[str]]:
+    """Each staged score id's certain affix parent; for each target the staged ids -- scored or priced, read from
+    their board names and their price aliases' last segments -- that reach it only by dropping a size, each with
+    that size; and (#648) each score id a host after a quantization word leaves with no registered model, beside
+    the id it would reduce to."""
     certain: dict[str, str] = {}
     sized: dict[str, dict[str, str]] = {}
+    hosted: list[str] = []
     spellings = [(model_id, part, True) for model_id, names in pending.scores.items() for *_, part in names]
     spellings += [(model_id, alias.rsplit("/", 1)[-1], False) for model_id, aliases in pending.prices.items()
                   for alias in aliases]
@@ -1270,7 +1299,15 @@ def _affix_targets(pending: _Pending, targets: set[str]) -> tuple[dict[str, str]
                 sized.setdefault(derived.model_id, {})[model_id] = _size_key(plain)
             else:
                 certain.setdefault(model_id, derived.model_id)
-    return certain, sized
+        if scored and (cut := _before_quantization(part)) is not None:
+            derived = derive_identity(cut)
+            if derived is None or derived.model_id == model_id:
+                continue
+            if derived.model_id in targets:
+                certain.setdefault(model_id, derived.model_id)
+            else:
+                hosted.append(f"{model_id} ~ {derived.model_id}")
+    return certain, sized, hosted
 
 
 def _sized_joins(pending: _Pending, certain: dict[str, str], sized: dict[str, dict[str, str]]) -> list[str]:
@@ -1297,11 +1334,12 @@ def _sized_joins(pending: _Pending, certain: dict[str, str], sized: dict[str, di
 
 
 def _join_affixes(conn: sqlite3.Connection, pending: _Pending, curated: set[str],
-                  seen: dict[str, ModelRule]) -> tuple[int, list[str]]:
+                  seen: dict[str, ModelRule]) -> tuple[int, list[str], list[str]]:
     """D-258 clause 3: join each price-less score id onto the model it differs from only by an affix. Returns the
-    score names linked to a curated model, and the possible duplicates: a model in several sizes."""
+    score names linked to a curated model, the possible duplicates (a model in several sizes), and (#648) the names
+    a host after a quantization word left with no registered model to join."""
     targets = set(pending.scores) | set(pending.prices) | set(seen)
-    certain, sized = _affix_targets(pending, targets)
+    certain, sized, hosted = _affix_targets(pending, targets)
     possible = _sized_joins(pending, certain, sized)
     linked = 0
     for child in sorted(set(certain) & (set(pending.scores) - set(pending.prices) - curated)):
@@ -1319,7 +1357,7 @@ def _join_affixes(conn: sqlite3.Connection, pending: _Pending, curated: set[str]
             continue
         pending.scores.setdefault(parent, []).extend(names)
         pending.joined.setdefault(parent, set()).add(child)
-    return linked, sorted(set(possible))
+    return linked, sorted(set(possible)), sorted(set(hosted) - {f"{c} ~ {p}" for c, p in certain.items()})
 
 
 def _register_derived(conn: sqlite3.Connection, pending: _Pending, model_id: str) -> tuple[int, int] | None:
@@ -1327,7 +1365,8 @@ def _register_derived(conn: sqlite3.Connection, pending: _Pending, model_id: str
     the model has no name it may be served under (#631): then nothing is linked."""
     aliases = pending.prices.get(model_id, [])
     names = pending.scores[model_id]
-    display = _derived_display(model_id, [part for *_, part in names], joined=pending.joined.get(model_id, set()))
+    display = _derived_display(model_id, [part for *_, part in names], priced=bool(aliases),
+                               joined=pending.joined.get(model_id, set()))
     if not _DISPLAY.fullmatch(display):
         # #631: no spelling passed the display bound, and the id is no display either.
         return None
@@ -1494,11 +1533,13 @@ def _drop_unregistered(pending: _Pending, linked: set[str], curated: set[str], u
 
 
 def _duplicates(score_only: tuple[str, ...], priced: set[str], possible: list[str] = (),  # type: ignore[assignment]
-                registered: set[str] = frozenset()) -> tuple[str, ...]:  # type: ignore[assignment]
+                registered: set[str] = frozenset(), hosted: list[str] = ()) -> tuple[str, ...]:  # type: ignore[assignment]
     """D-258 clause 5: each score-only model beside a registered model it differs from only by a date or version
-    tail -- the pairs a tail join left apart, because several versions named no one parent -- and each possible
-    affix duplicate (a parameter size two models share) whose two sides both registered."""
+    tail -- the pairs a tail join left apart, because several versions named no one parent -- each possible
+    affix duplicate (a parameter size two models share) whose two sides both registered, and (#648) each model
+    registered under a name a host after a quantization word left, beside the name it reduces to."""
     pairs = {pair for pair in possible if set(pair.split(" ~ ")) <= registered}
+    pairs |= {pair for pair in hosted if pair.split(" ~ ")[0] in registered}
     for mid in score_only:
         for other in priced:
             if (other.startswith(mid) and _VERSION_TAIL.fullmatch(other[len(mid):])) or (
@@ -1553,7 +1594,7 @@ def reconcile(conn: sqlite3.Connection, *, today: dt.date | None = None) -> Reco
         # join comes in by D-258, not by D-157's price AND score, and is judged by its age as a score-only one is.
         own_scored = set(pending.scores)
         _join_tails(conn, pending, curated)
-        affixed, possible = _join_affixes(conn, pending, curated, seen)
+        affixed, possible, hosted = _join_affixes(conn, pending, curated, seen)
         s_matched += affixed
         ages = _Ages(conn)
         derived_ids: list[str] = []
@@ -1588,5 +1629,5 @@ def reconcile(conn: sqlite3.Connection, *, today: dt.date | None = None) -> Reco
         tuple(derived_ids),
         tuple(sorted((name, why.get(name, WHY_UNREADABLE)) for name in set(dropped))),
         score_only,
-        _duplicates(score_only, registered - set(score_only), possible, registered),
+        _duplicates(score_only, registered - set(score_only), possible, registered, hosted),
     )

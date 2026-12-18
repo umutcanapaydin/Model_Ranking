@@ -96,3 +96,11 @@ def test_a_score_only_model_keeps_its_boards_own_spelling() -> None:
     conn = _conn(["zeta-9-flash"])
     reconcile(conn, today=TODAY)
     assert conn.execute("SELECT display FROM models").fetchone() == ("zeta-9-flash",)
+
+
+def test_a_priced_slug_whose_words_are_dotted_is_not_capitalised() -> None:
+    """#647's bound: `global.amazon.ergo-1.0` would read `Global.amazon.ergo 1.0`; it keeps its spelling (#657)."""
+    conn = _conn(["bedrock/global.amazon.ergo-1.0"], prices=["bedrock/global.amazon.ergo-1.0"])
+    reconcile(conn, today=TODAY)
+    assert conn.execute("SELECT display FROM models").fetchone() == ("global.amazon.ergo-1.0",)
+

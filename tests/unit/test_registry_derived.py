@@ -308,7 +308,8 @@ def test_a_derived_models_name_carries_no_dash_effort() -> None:
     covers REQ-CAN-001 (#130, #112)"""
     conn = _conn(["openrouter/acme/zeta-9"], [("zeta-9-xhigh", "unspecified")])
     reconcile(conn)
-    assert conn.execute("SELECT id, display FROM models").fetchall() == [("zeta9", "zeta-9")]
+    # #647: a priced model whose only spelling is a lower-case slug is served under its words capitalised.
+    assert conn.execute("SELECT id, display FROM models").fetchall() == [("zeta9", "Zeta 9")]
     assert conn.execute("SELECT model_id, effort FROM scores").fetchall() == [("zeta9", "xhigh")]
 
 
