@@ -28,7 +28,8 @@ FAILS CLOSED (`ALL`), because a narrower run that misses a test is the defect th
   `app.workflows.build` and `refresh`) is not: every module reaches the conftest through `build`, so that rule would
   run everything on every commit; the tests that import the module run, and the push runs the rest;
 - a staged module that is gone (deleted, renamed) or that no test reaches;
-- nothing staged at all, a file it cannot parse, or an empty set of nodes.
+- nothing staged at all, a file it cannot parse, or an empty set of nodes;
+- no `docs/security-invariants.md`, one that cites no test that exists, or one that is staged (the review's M5).
 What it cannot see -- a test that reads a data file a module writes, or reaches a module only through a running
 server -- is found by `make gate` before the push and by CI, which run everything (D-264 clause 3).
 """
@@ -43,6 +44,8 @@ import sys
 from pathlib import Path
 
 ALL = "ALL"
+#: The security-invariant register: its cited tests run on every code commit, and staging it runs everything.
+REGISTER = "docs/security-invariants.md"
 #: Directories whose Markdown is code (`scripts/commit_gate.py`'s CODE_DIRS): a document there is not docs-only.
 CODE_DIRS = ("src/", "tests/", "ios/", "scripts/", "conformance/", ".claude/", ".githooks/", ".github/")
 _NAME = r"[A-Za-z_][A-Za-z0-9_]*"
@@ -116,6 +119,8 @@ def staged_modules(root: Path, paths: list[str]) -> set[str]:
         raise Unmapped("nothing is staged")
     staged: set[str] = set()
     for raw in paths:
+        if raw == REGISTER:
+            raise Unmapped(f"{REGISTER} is staged: which tests are invariants changes")
         if raw.endswith(".md") and not raw.startswith(CODE_DIRS):
             continue
         rel = Path(raw)
@@ -165,12 +170,16 @@ def select(root: Path, paths: list[str]) -> list[str]:
 
 
 def invariant_tests(root: Path) -> set[str]:
-    """The test files `docs/security-invariants.md` cites, as far as they exist."""
-    register = root / "docs" / "security-invariants.md"
+    """The test files `docs/security-invariants.md` cites; Unmapped when there is no register or it cites none that
+    exists (the D-264 review's M5: a commit must not pass with no invariant test run)."""
+    register = root / REGISTER
     if not register.is_file():
-        return set()
+        raise Unmapped(f"{REGISTER} is missing")
     cited = re.findall(r"\btests/[A-Za-z0-9_/]+\.py\b", register.read_text(encoding="utf-8", errors="replace"))
-    return {path for path in cited if (root / path).is_file()}
+    found = {path for path in cited if (root / path).is_file()}
+    if not found:
+        raise Unmapped(f"{REGISTER} cites no test that exists")
+    return found
 
 
 def staged_paths() -> list[str]:
