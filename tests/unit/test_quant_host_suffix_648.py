@@ -104,3 +104,16 @@ def test_a_priced_slug_whose_words_are_dotted_is_not_capitalised() -> None:
     reconcile(conn, today=TODAY)
     assert conn.execute("SELECT display FROM models").fetchone() == ("global.amazon.ergo-1.0",)
 
+
+
+def test_a_hosted_pair_is_not_listed_when_the_hosted_name_did_not_register() -> None:
+    """#648: the report lists a pair only when its left side is a registered model. A score-only name too old to
+    register (D-258 clause 2) stays out of the duplicates, though its host suffix reduces to a model name.
+    covers #648 (Tester, release delta 2026-12-18c)"""
+    old = (TODAY - dt.timedelta(days=400)).isoformat()
+    conn = _conn(["zeta-9-nova-fp8-acme"])
+    conn.execute("UPDATE scores SET run_date = ?", (old,))
+    conn.commit()
+    report = reconcile(conn, today=TODAY)
+    assert _id("zeta-9-nova-fp8-acme") not in _served(conn)
+    assert not [pair for pair in report.duplicates if pair.startswith(_id("zeta-9-nova-fp8-acme"))]
