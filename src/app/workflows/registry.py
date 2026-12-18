@@ -1251,7 +1251,10 @@ _CUT_SIZE = re.compile(r"\d+(?:\.\d+)?[bm]|\d+x\d+(?:\.\d+)?[bm]|a\d+(?:\.\d+)?b
 #: onto its base model only when it follows a quantization word, and the report lists every such join's pair.
 _VARIANT_WORDS = frozenset({"mini", "nano", "flash", "pro", "lite", "max", "turbo", "plus", "ultra", "air", "small",
                             "large"})
-_WORD_BREAK = re.compile(r"[-_\s]+")
+#: The words after a quantization word are split on anything that is not a letter or a digit, keeping a dot only
+#: between digits (`7.5b` is one word): a size or variant word behind `(`, `:`, `/` or `.` still stops the join (the
+#: release Security delta 2026-12-18f's M39).
+_WORD_BREAK = re.compile(r"(?:(?<!\d)\.|\.(?!\d)|[^A-Za-z0-9.])+")
 #: A maker's other name for its own models, a named entry with its reason (AGENTS.md 3.5): the one brand pair a
 #: board spells both ways. Adding a pair here is a curation decision, made with the maker's own page.
 BRAND_NAMES: dict[str, tuple[str, str]] = {
