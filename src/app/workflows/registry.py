@@ -1264,9 +1264,14 @@ def _affix_forms(part: str) -> tuple[str, str]:
 
 
 def _before_quantization(part: str) -> str | None:
-    """#648: `part` up to a quantization word that has more words after it, or None when it has none."""
-    found = _QUANT_THEN_MORE.search(_HOST_HEAD.sub("", _QUANT_BRACKET.sub("", part)))
-    return _HOST_HEAD.sub("", _QUANT_BRACKET.sub("", part))[:found.start()] if found else None
+    """#648: `part` up to a quantization word that has more words after it, or None when it has none -- or when
+    those words hold a parameter size (`zeta-9-fp8-70b`): two sizes are two models, a possible duplicate never
+    joined (D-258 clause 3; the #648 release Security delta's M36)."""
+    text = _HOST_HEAD.sub("", _QUANT_BRACKET.sub("", part))
+    found = _QUANT_THEN_MORE.search(text)
+    if found is None or _SIZE_WORD.search("-" + text[found.end():]):
+        return None
+    return text[:found.start()]
 
 
 def _size_key(form: str) -> str:
@@ -1539,7 +1544,8 @@ def _duplicates(score_only: tuple[str, ...], priced: set[str], possible: list[st
     affix duplicate (a parameter size two models share) whose two sides both registered, and (#648) each model
     registered under a name a host after a quantization word left, beside the name it reduces to."""
     pairs = {pair for pair in possible if set(pair.split(" ~ ")) <= registered}
-    pairs |= {pair for pair in hosted if pair.split(" ~ ")[0] in registered}
+    pairs |= {pair for pair in hosted if pair.split(" ~ ")[0] in registered
+              and pair.split(" ~ ")[0] != pair.split(" ~ ")[1]}
     for mid in score_only:
         for other in priced:
             if (other.startswith(mid) and _VERSION_TAIL.fullmatch(other[len(mid):])) or (
