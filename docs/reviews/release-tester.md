@@ -2930,9 +2930,9 @@ All twelve KILLED: version filter forced on (red); `LEADERBOARD` to `4-0-0` (red
 ### Acceptance criteria mapped to citing tests
 
 - (1) A host after a quantization word joins a registered model, curated or score-only: `tests/unit/test_quant_host_suffix_648.py:56` (four hosts, `modal`, `acme`, `acme-cloud`, `int4-acme`, each linked to `hy4` and its own id not served), `:65` (score-only `Zeta 9 Nova`). GREEN. Real data: see below.
-- (2) With no registered model it stands alone and is listed in the duplicates: `test_quant_host_suffix_648.py:71` (id kept, `x ~ y` pair in `report.duplicates`). GREEN. The pair is listed only when its left side registered: NO test in the author's range (M40); mine is `:117`.
-- (3) A suffix with no quantization word before it is never stripped: `:80` (`zeta-9-nova-acme` stays and is in no pair). GREEN.
-- (4) #647 bounds: priced lower-case slug capitalised `:90`; score-only keeps its spelling `:98`; dotted slug keeps it `:106`; `tests/unit/test_registry_derived.py:311` (`Zeta 9`); table-named models (`gpt-oss-120b`, `o1 (2024-12-17)`) are held by `tests/unit/test_display_names.py` through `DISPLAY_NAMES` (read first in `_derived_display`), and the real-data rerun moved none. GREEN.
+- (2) With no registered model it stands alone and is listed in the duplicates: `test_quant_host_suffix_648.py:71` (id kept, `x ~ y` pair in `report.duplicates`). GREEN. The pair is listed only when its left side registered: NO test in the author's range (M40); mine is `:109`.
+- (3) A suffix with no quantization word before it is never stripped: `:79` (`zeta-9-nova-acme` stays and is in no pair). GREEN.
+- (4) #647 bounds: priced lower-case slug capitalised `:87`; score-only keeps its spelling `:94`; dotted slug keeps it `:101`; `tests/unit/test_registry_derived.py:311` (`Zeta 9`); table-named models (`gpt-oss-120b`, `o1 (2024-12-17)`) are held by `tests/unit/test_display_names.py` through `DISPLAY_NAMES` (read first in `_derived_display`), and the real-data rerun moved none. GREEN.
 
 ### Real data (the fresh build of 2026-12-18)
 
@@ -2952,6 +2952,6 @@ KILLED: `_before_quantization` returns None (6 red); hosted pairs not listed (1)
 
 ### Findings
 
-- **M40** `_duplicates` lists a hosted pair only when its left side registered (`registry.py:1541`); no test in the author's range removed that check and stayed green. MINOR: closed by `test_a_hosted_pair_is_not_listed_when_the_hosted_name_did_not_register` (my commit `0935e0e`).
-- **L30** `registry.py:1302` (`scored` guard), `:1337` (the `certain` subtraction), `:1304` (self-skip): three guards whose removal no test sees. LOW, no user sees it, no reachable input found; not worked.
+- **M40** `_duplicates` lists a hosted pair only when its left side registered (`registry.py:1542`); no test in the author's range removed that check and stayed green. MINOR: closed by `test_a_hosted_pair_is_not_listed_when_the_hosted_name_did_not_register` (my commit `0935e0e`).
+- **L30** `registry.py:1302` (`scored` guard), `:1360` (the `certain` subtraction), `:1304` (self-skip): three guards whose removal no test sees. LOW, no user sees it, no reachable input found; not worked.
 - **L31** The author's note lists `Hy4 Flash` as a changed display; on the fresh build it is already `Hy4 Flash` through a board name, so only two priced displays move. LOW, a record detail; none to fix.
