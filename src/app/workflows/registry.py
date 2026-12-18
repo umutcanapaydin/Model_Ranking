@@ -1241,6 +1241,17 @@ _HOST_HEAD = re.compile(rf"\A(?:{_HOST_WORD})[-_\s/]++", re.IGNORECASE)
 _QUANT_THEN_MORE = re.compile(rf"[-_\s]++(?:{_QUANT_WORD})[-_\s]++(?=\S)", re.IGNORECASE)
 _SIZE_WORD = re.compile(r"[-_\s]++\d++(?:\.\d+)?[bm](?:[-_\s]++a\d+(?:\.\d+)?b)?(?=[-_\s(]|\Z)", re.IGNORECASE)
 _HEAD_WORD = re.compile(r"\A([A-Za-z][A-Za-z0-9]*+)[-_\s]++(?=\S)")
+#: #662: the words after a quantization word that are a parameter size, so the cut there joins nothing: a dense size
+#: (`70b`, `7.5b`, `600m`), a mixture of experts (`8x7b`, `8x22b`) and an active-parameter word (`a3b`, `a22b`).
+_CUT_SIZE = re.compile(r"\d+(?:\.\d+)?[bm]|\d+x\d+(?:\.\d+)?[bm]|a\d+(?:\.\d+)?b", re.IGNORECASE)
+#: R50, the owner's answer of 2026-12-18 (translated): "variant words such as mini, nano, flash, pro, lite, max, turbo
+#: are not host suffixes; like a size they stop the join, the name stays as itself, and it goes on the possible-duplicate
+#: list." A named entry with its reason (AGENTS.md 3.5): the owner's seven words, and five more of the same kind that
+#: models on our boards are sold under (`plus`, `ultra`, `air`, `small`, `large`). A word missed here joins a variant
+#: onto its base model only when it follows a quantization word, and the report lists every such join's pair.
+_VARIANT_WORDS = frozenset({"mini", "nano", "flash", "pro", "lite", "max", "turbo", "plus", "ultra", "air", "small",
+                            "large"})
+_WORD_BREAK = re.compile(r"[-_\s]+")
 #: A maker's other name for its own models, a named entry with its reason (AGENTS.md 3.5): the one brand pair a
 #: board spells both ways. Adding a pair here is a curation decision, made with the maker's own page.
 BRAND_NAMES: dict[str, tuple[str, str]] = {
@@ -1263,15 +1274,18 @@ def _affix_forms(part: str) -> tuple[str, str]:
     return text, _SIZE_WORD.sub("", text)
 
 
-def _before_quantization(part: str) -> str | None:
-    """#648: `part` up to a quantization word that has more words after it, or None when it has none -- or when
-    those words hold a parameter size (`zeta-9-fp8-70b`): two sizes are two models, a possible duplicate never
-    joined (D-258 clause 3; the #648 release Security delta's M36)."""
+def _before_quantization(part: str) -> tuple[str, bool] | None:
+    """#648: `part` up to a quantization word that has more words after it, or None when it has none; with whether
+    the cut may join. It may not when those words hold a parameter size (`zeta-9-fp8-70b`, `-8x7b`, `-a3b`: two sizes
+    are two models, D-258 clause 3; the #648 delta's M36, #662) or a variant word (`o3-fp8-mini`, R50): the name then
+    stands as itself, a possible duplicate never joined."""
     text = _HOST_HEAD.sub("", _QUANT_BRACKET.sub("", part))
     found = _QUANT_THEN_MORE.search(text)
-    if found is None or _SIZE_WORD.search("-" + text[found.end():]):
+    if found is None:
         return None
-    return text[:found.start()]
+    after = [word for word in _WORD_BREAK.split(text[found.end():]) if word]
+    stops = any(_CUT_SIZE.fullmatch(word) or word.lower() in _VARIANT_WORDS for word in after)
+    return text[:found.start()], not stops
 
 
 def _size_key(form: str) -> str:
@@ -1305,10 +1319,10 @@ def _affix_targets(pending: _Pending, targets: set[str]) -> tuple[dict[str, str]
             else:
                 certain.setdefault(model_id, derived.model_id)
         if scored and (cut := _before_quantization(part)) is not None:
-            derived = derive_identity(cut)
+            derived = derive_identity(cut[0])
             if derived is None or derived.model_id == model_id:
                 continue
-            if derived.model_id in targets:
+            if cut[1] and derived.model_id in targets:
                 certain.setdefault(model_id, derived.model_id)
             else:
                 hosted.append(f"{model_id} ~ {derived.model_id}")
