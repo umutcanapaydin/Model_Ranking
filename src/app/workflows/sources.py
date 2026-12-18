@@ -170,7 +170,8 @@ REMOTE_SOURCES: tuple[RemoteSource, ...] = (
         minimum_rows=1,
     ),
     # D-194 (#265): TB 4.0's leaderboard, Apache-2.0, in place of Epoch's copy of TB 2.0. 21 submissions
-    # on 2026-10-13; ten is a broken listing, not a quiet month.
+    # on 2026-10-13; ten is a broken listing, not a quiet month. D-263 (#654): its 4.1.0 files only, under a new id;
+    # 38 on 2026-12-18.
     # D-194 (#265): ARC Prize's own runs on ARC-AGI-2's public evaluation set, MIT, in place of Epoch's copy
     # of its leaderboard. Read from the derivation committed at a pinned revision (`app.clients.arc_prize`),
     # so it fails only on a broken file; 30 settings is well under the 50 the derivation holds.
@@ -182,7 +183,7 @@ REMOTE_SOURCES: tuple[RemoteSource, ...] = (
         minimum_rows=30,
     ),
     RemoteSource(
-        name="terminalbench_4",
+        name="terminalbench_4_1",
         client=TerminalBench4Client,
         ingest=ingest_terminalbench_4,
         parse=parse_terminalbench_4,

@@ -4553,12 +4553,12 @@ refinement. The engine serves 63 boards; coding alone has eight related ones.
    | surface | family, the primary first |
    |---|---|
    | `coding` | `arena_text_coding`, `arena_webdev` |
-   | `agentic-coding` | `datacurve_deepswe`, `terminalbench_4`, `arena_agent` |
+   | `agentic-coding` | `arena_agent`, `terminalbench_4_1`, `datacurve_deepswe` |
    | `assistant` | `arena` |
    | `everyday` | `epoch_eci`, `arena`, `epoch_mmlu`, `livebench`, `simplebench` |
    | `expert` | `epoch_gpqa`, `arena_text_expert`, `epoch_mmlu` |
    | `mathematics` | `epoch_aime`, `epoch_frontiermath`, `epoch_frontiermath_t4`, `arena_text_math` |
-   | `computer-use` | `terminalbench_4`, `osworld_verified`, `arena_agent` |
+   | `computer-use` | `terminalbench_4_1`, `osworld_verified`, `arena_agent` |
    | `abstract` | `arc_agi_2`, `epoch_chess`, `epoch_mystery` |
    | `web-dev` | `arena_webdev`, `arena_text_coding` |
    | `document` | `arena_document`, `arena_text_longer_query` |
@@ -4639,6 +4639,8 @@ for the best model (M20-W5, `docs/research/m20-w5-family-probe.md` §4; the M20 
 **Amended by D-260 (2026-12-14)**: clause 1's "every board that measures its task" -- a family holding a board within 90 days is served without its boards older than 90 days (#649).
 **Amended by D-261 (2026-12-14)**: clause 1's table -- `coding`'s family is `swebench`, `arena_text_coding`, `arena_webdev`, `aider`; Epoch's SWE-bench copy stands outside (#649).
 **Amended by D-262 (2026-12-15)**: clause 1's table -- `coding`'s family is `arena_text_coding`, `arena_webdev`; SWE-bench and Aider stand outside (#653).
+**Amended by D-263 (2026-12-18)**: clause 1's table -- `agentic-coding` and `computer-use` hold `terminalbench_4_1`, Terminal-Bench's 4.1.0 runs, in `terminalbench_4`'s place (#654).
+**Amended by D-265 (2026-12-18)**: clause 1's table -- `agentic-coding`'s family is `arena_agent`, `terminalbench_4_1`, `datacurve_deepswe`, the engine's answer ranking on the first (#651).
 
 ## D-189 — What a model is: a release its maker names, and an id that keeps its meaning
 
@@ -4993,6 +4995,7 @@ darkens `abstract` and `agentic-coding`, which their ruling of 2026-10-12 refuse
 licence.
 
 **Amended by D-216 (2026-10-21)**: clauses 1 and 2 -- DeepSWE moves to Datacurve's own leaderboard, which needs no token (`datacurve_deepswe`), which takes `epoch_deepswe_external`'s place in `agentic-coding`'s family (#265).
+**Amended by D-263 (2026-12-18)**: Terminal-Bench is read as its 4.1.0 board only (`terminalbench_4_1`); `terminalbench_4`, which ranked 4.0.0 and unversioned runs beside 4.1.0 ones, is removed (#654).
 
 ## D-195 — D-189 applied to #232's candidates; GPT-5.6's Pro is a mode, not a release
 
@@ -5743,6 +5746,7 @@ host, is a failed night, carried like any other: the client's tests hold both.
 objects to this use; or the default runs need a label of their own.
 
 **Amended by D-250 (2026-11-10)**: the leaderboard's `v1.1` path is no longer pinned: the client reads the path the site's page loads, never a version older than v1.1.
+**Amended by D-265 (2026-12-18)**: `agentic-coding` ranks on Arena's agent board; DeepSWE stays in its family, dated by its leaderboard's newest job, and D-260 leaves it out while that job is older than 90 days (#651).
 
 ## D-217 — The hosted engine is refreshed and deployed each night by a GitHub Actions workflow, not from the Mac
 
@@ -7115,6 +7119,7 @@ The real refresh on a copy of the served state of 2026-11-12 publishes, and its 
 **Revisit when:** a second board grows by submissions (it gets its own entry and reason), Terminal-Bench 4.0
 removes a served row (its nights are then judged as before, and refused at over a quarter), or a night publishes an
 arrival later shown not to be the publisher's.
+**Amended by D-263 (2026-12-18)**: clause 1 -- the one submission board is `terminalbench_4_1` (#654).
 
 ## D-254 — v1.1.0 is offered in every App Store territory but mainland China
 
@@ -7446,6 +7451,7 @@ were scored differently. `tests/unit/test_coding_family_649.py` holds the family
 ingested per version or Epoch reviews 4.1, or a third fresh coding board meets the criterion (MirrorCode waits with
 #645).
 **Amended by D-262 (2026-12-15)**: clause 2 -- `coding`'s engine answer ranks on `arena_text_coding`; `swebench` and `aider` leave the family (#653).
+**Amended by D-263 (2026-12-18)**: clause 1 -- `agentic-coding` and `computer-use` keep Terminal-Bench as its 4.1.0 board, `terminalbench_4_1`; it stays out of `coding` (#654).
 
 ## D-262 — `coding`'s engine answer ranks on Arena's coding board, its thresholds measured there
 
@@ -7480,6 +7486,44 @@ models beside a combined list of December ones. #653's red test holds the spec a
 
 **Revisit when:** `arena_text_coding` stops publishing for 90 days, a third fresh coding board meets D-261 clause 3,
 or 1.2 sends the question's price cap (#650).
+
+## D-263 — Terminal-Bench is read as its 4.1.0 board only, under a new id
+
+**Owner ruling:** 2026-12-15, in chat, for #654 *(translated)*: "Take only the 4.1 runs; set the 4.0.0 and unversioned
+runs apart. Give a dry run of how the agentic-coding and computer-use lists change."
+**Amends** D-194 (Terminal-Bench's board), D-253 clause 1, D-261 clause 1 and D-188 clause 1 (the `agentic-coding` and
+`computer-use` rows of its table) · from #654.
+
+**Context.** `terminalbench_4` ranks every submission file in `harbor-framework/terminal-bench/leaderboard/submissions`
+as one order, labelled "Terminal-Bench 4.0". On 2026-12-18 the directory held 81 files: 38 declare
+`"leaderboard": "4-1-0"`, 4 declare `"4-0-0"`, and 39 declare none (the repository's `leaderboard/leaderboard.yaml` is
+`4-0-0`). Terminal-Bench 4.1.0 (2026-11-03) fixes 23 of the 30 scoring defects Epoch's review of 4.0.0 lists (Flawed,
+2026-09-04): runs of the two versions were scored on different task sets. Dropping 20 of the board's 55 ranked models
+in place would be refused by the night's own-board and roster guards (D-128, D-159), which no accepted cut excuses; a
+board seen for the first time is a board returning (D-164 clause 3).
+
+**Decision.**
+1. **`terminalbench_4_1`** ("Terminal-Bench 4.1") is read from the same repository and keeps only the files that
+   declare `"leaderboard": "4-1-0"`. A file of another version, or of none, is skipped and counted.
+2. **`terminalbench_4` is removed** (`board_tables.REMOVED_SOURCES`, D-249): no build writes it, and the public
+   artifact leaves out what an older release built of it.
+3. `computer-use` ranks on `terminalbench_4_1`; `agentic-coding` and `computer-use` hold it in their families in
+   `terminalbench_4`'s place; it is the one submission board (D-253). Terminal-Bench stays out of `coding`: Epoch has
+   not reviewed 4.1.0, 7 of the 30 defects are still open, and the board does not rank the newest models of every
+   leading developer (Claude Opus 5.5 has no 4.1.0 run), so it fails D-261 clause 3 (b).
+4. `computer-use`'s thresholds are measured on the 4.1.0 board by D-194 clause 4's rule:
+   - `close_call` is 3.2: twice the median of the 38 files' `accuracy_ci95_half_width` / 1.96, which is 1.577.
+   - `value_window` is 10.0.
+   - The record is `docs/research/issue-654-computer-use-calibration.json`.
+
+**Rationale.** The owner's ruling. One version per board, named by its version; the new id lets the first night publish
+under the guards as they stand, rather than loosening them for one board.
+
+**Mitigation if violated:** a board that ranks runs scored on different task sets as one order, under a label that
+names only one of them, decides the top of `computer-use` and stands in `agentic-coding`'s list.
+
+**Revisit when:** Terminal-Bench publishes a next version (a new board, the same way), Epoch reviews 4.1.0, or
+the 4.1.0 board ranks the newest models of the leading developers (then `coding` may weigh it, D-261 clause 3).
 
 ## D-264 — An edit runs lint and types; a code commit runs the tests its files reach; the push runs everything
 
@@ -7516,3 +7560,59 @@ commit check comes back.
 
 **Revisit when:** the watch list row's count is reached, or the suite gets fast enough that `check-fast` costs less than a
 minute.
+
+## D-265 — `agentic-coding` ranks on Arena's agent board; DeepSWE is dated by its newest job
+
+**Owner ruling:** 2026-12-18, in chat, for #651 *(translated)*: "#659 does not go into main as it is: Opus 5.5, Sonnet
+5.5 and Fable 5.1 leave agentic-coding's top 10 and Opus 5 and Gemini 3.8 Flash come in; the engine card on the same
+screen shows Gemini 3.8 Flash three times from 108-day-old DeepSWE. To do: 1. Record DeepSWE's date from its source
+(#651), and let D-260 apply to it: a board older than 90 days does not enter the family while a fresh one is there.
+2. The agentic-coding family is made of fresh boards (TB 4.1 + Arena agent). The engine cards come from a fresh board by
+D-262's method; the primary board is Arena agent. 3. Acceptance: the newest models in today's live agentic-coding top 10
+(Opus 5.5 among them) stay; for every model that leaves, the report says why. No card on the screen rests on data
+older than 90 days, and 'freshness unknown' does not appear."
+**Amends** D-216 (the board `agentic-coding` ranks on) and D-188 clause 1 (the `agentic-coding` row of its table) · from
+#651.
+
+**Context.** Datacurve's DeepSWE leaderboard names no date per row, and the client stored its rows undated, so
+`/v1/boards` served `datacurve_deepswe` with `evidence_date: null`, D-259 and D-260 left it in place as "age unknown",
+and app 1.1.0 (build 9) printed its cards under "how fresh they are is unknown". The file does name its newest job:
+`latest_job.finished_at` is 2026-09-01T07:35:13Z (`20260901-deep-swe-1-1-gpt-6-astra`), 108 days before 2026-12-18.
+With #659's Terminal-Bench 4.1 board beside it, the family's three boards placed a model only when two ranked it, and
+Opus 5.5 and Sonnet 5.5, which have no 4.1 run and no DeepSWE run, left the list. Arena's agent board publishes 95%
+intervals (`score_ci_lower`, `score_ci_upper`) and ranks the newest models (Claude Fable 5.2, GPT-6.3 Astra, Claude Opus
+5.5 at its top on 2026-12-17). Its IPS scores are fractions (-1 to 1): the engine rounds a served score to one decimal
+(REQ-REC-010) and build 9 prints one decimal, so 0.345, 0.291 and 0.274 would all read `0.3`.
+
+**Decision.**
+1. **DeepSWE is dated by its newest job.** Every row carries the day of `latest_job.finished_at`: no row ran after it,
+   so it is the board's newest evidence. A file whose newest job has no readable ISO 8601 time leaves the rows undated,
+   as before, never dated by guess. D-259 and D-260 then judge the board like any other.
+2. **`agentic-coding` ranks on `Agent Arena`** (`arena_agent`), with Terminal-Bench 4.1 as its second benchmark, shown as
+   evidence only (REQ-CAT-003). No effort policy: each model stands at its best run, as `/v1/boards` and the phone's
+   list already stand on the board; DeepSWE's `high` policy (D-194 clause 1) goes with it, so `/v1/boards` now serves
+   DeepSWE at each model's best run too.
+3. **The family is `arena_agent`, `terminalbench_4_1`, `datacurve_deepswe`.** DeepSWE stays declared: D-260 leaves it out
+   while its newest job is older than 90 days, and sends it again on its own if Datacurve publishes again.
+4. **Agent Arena's IPS is stored times 100** ("IPS points", `board_tables.IPS_SCALE`), on all six agent boards, as
+   DeepSWE's pass@1 is stored as a percentage (D-216). The band (-1 to 1) is checked on the source's own value first.
+   The metric stays `ips`. A night that carries an agent board from the previous artifact (D-156) carries the whole
+   board, so no board mixes the two scales.
+5. **Thresholds, measured on the board of 2026-12-17** by D-262's rule: `close_call` is the median score gap between
+   ranked models (each at its best-scored board name) whose published 95% intervals overlap, 1.45 IPS points over 305
+   pairs of 66 models, served as 1.5; `value_window` is four times the unrounded median, 5.8. The floor is derived from
+   the served board (D-159). Record: `docs/research/issue-651-agentic-coding-calibration.json`.
+
+**Rationale.** The owner's ruling. A dated DeepSWE is judged by the rule every board is judged by, and a family of the
+two boards that still measure places every model either of them ranks, so the newest models stay. The engine's cards
+then rest on the same fresh board the list leads with. Stored as points, a card reads `34.5` beside `29.1`, not `0.3`
+beside `0.3`.
+
+**Mitigation if violated:** an undated DeepSWE keeps leading `agentic-coding` and its cards say "freshness unknown"; a
+three-board family drops the newest models that no third board ranks; IPS fractions print three different scores as
+one. `tests/unit/test_agentic_coding_cards_651.py` holds the date, its fail-closed cases, the scale, the spec, the
+family, and the served cards and family.
+
+**Revisit when:** Datacurve publishes a newer job (D-260 sends DeepSWE again on its own), Arena's agent board stops
+publishing for 90 days, the phone weighs boards by age itself (#650), or `agentic-coding` and `computer-use`, which now
+combine the same two boards into the same list, are merged or given different families (1.2).

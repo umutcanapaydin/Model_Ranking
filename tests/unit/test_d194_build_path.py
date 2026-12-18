@@ -30,7 +30,7 @@ from .test_terminalbench_4 import FILES, LISTING, _raw
 PRICES = json.dumps({name: {"mode": "chat", "input_cost_per_token": 3e-06, "output_cost_per_token": 1.5e-05}
                      for name in ("claude-opus-5-5", "glm-5.3-flash", "gemini-3.8-flash", "claude-opus-4-8",
                                   "gpt-5.4", "grok-4.20-beta-0309b-reasoning")})
-PAYLOADS = {"terminalbench_4": (_raw(FILES), LISTING), "arc_agi_2": (json.dumps(RECORD), RECORD["url"])}
+PAYLOADS = {"terminalbench_4_1": (_raw(FILES), LISTING), "arc_agi_2": (json.dumps(RECORD), RECORD["url"])}
 
 
 def _ingest_new_boards(conn: sqlite3.Connection, run: RunContext) -> None:
@@ -60,16 +60,16 @@ def test_each_new_board_is_stored_by_its_registered_ingest_at_the_efforts_a_read
         stored = {(source, raw): (benchmark, effort) for source, raw, benchmark, effort in conn.execute(
             "SELECT source, raw_name, benchmark, effort FROM scores")}
     assert stored == {
-        ("terminalbench_4", "anthropic/claude-opus-5-5"): ("Terminal-Bench 4.0", "max"),
-        ("terminalbench_4", "z-ai/glm-5.3-flash"): ("Terminal-Bench 4.0", "unspecified"),
-        ("terminalbench_4", "gemini/gemini-3.8-flash"): ("Terminal-Bench 4.0", "high"),
+        ("terminalbench_4_1", "anthropic/claude-opus-5-5"): ("Terminal-Bench 4.1", "max"),
+        ("terminalbench_4_1", "z-ai/glm-5.3-flash"): ("Terminal-Bench 4.1", "unspecified"),
+        ("terminalbench_4_1", "gemini/gemini-3.8-flash"): ("Terminal-Bench 4.1", "high"),
         ("arc_agi_2", "claude-opus-4-8-high"): ("ARC-AGI-2 (public eval)", "high"),
         ("arc_agi_2", "gpt-5-4-xhigh"): ("ARC-AGI-2 (public eval)", "xhigh"),
         ("arc_agi_2", "grok-4.20-beta-0309b-reasoning"): ("ARC-AGI-2 (public eval)", "unspecified"),
     }
 
 
-@pytest.mark.parametrize(("task", "board", "top"), [("computer-use", "Terminal-Bench 4.0", 64.8),
+@pytest.mark.parametrize(("task", "board", "top"), [("computer-use", "Terminal-Bench 4.1", 64.8),
                                                    ("abstract", "ARC-AGI-2", 76.9)])
 def test_the_moved_surfaces_answer_on_their_new_boards(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, task: str, board: str, top: float

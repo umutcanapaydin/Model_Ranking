@@ -202,7 +202,7 @@ def ingest_arc_agi_2(conn: sqlite3.Connection, source: RawSource, run: RunContex
 
 
 def ingest_terminalbench_4(conn: sqlite3.Connection, source: RawSource, run: RunContext) -> SourceReport:
-    """Fetch + parse TB 4.0's leaderboard submissions and replace their working set (REQ-SRC-012)."""
+    """Fetch + parse Terminal-Bench's 4.1.0 leaderboard submissions and replace their working set (REQ-SRC-012, D-263)."""
     rows, skipped = parse_terminalbench_4(source.fetch_raw(), source=source.name, source_url=source.url)
     unclassified = _store_scores(conn, source.name, rows, run)
     report = SourceReport(source=source.name, stored=len(rows), skipped=skipped, effort_unknown=unclassified)

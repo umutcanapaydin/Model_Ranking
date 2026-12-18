@@ -21,6 +21,8 @@ from app.workflows.rank import build_price_medians
 from app.workflows.registry import reconcile
 from app.workflows.schema import connect
 
+from .agentic_board import pin_agentic_to_deepswe
+
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "datacurve"
 SITE = "https://deepswe.datacurve.ai/"
 
@@ -31,13 +33,14 @@ def _leaderboard() -> str:
 
 
 def test_agentic_coding_ranks_on_datacurve_and_epochs_copy_is_not_built() -> None:
-    """covers REQ-SRC-012 (D-216 clause 1): the surface, its family and the registry; nothing builds Epoch's copy."""
+    """covers REQ-SRC-012 (D-216 clause 1, amended by D-265): DeepSWE stays in the family, read from Datacurve's own
+    dataset, and nothing builds Epoch's copy; the surface ranks on Arena's agent board since D-265."""
     from app.workflows import categories, families, sources
 
     spec = categories.CATEGORIES["agentic-coding"]
     assert (spec.primary_source, spec.primary_benchmark, spec.metric, spec.ranking_effort) == (
-        "datacurve_deepswe", "DeepSWE", "% resolved", "high")
-    assert families.FAMILIES["agentic-coding"] == ("datacurve_deepswe", "terminalbench_4", "arena_agent")
+        "arena_agent", "Agent Arena", "ips", None)
+    assert families.FAMILIES["agentic-coding"] == ("arena_agent", "terminalbench_4_1", "datacurve_deepswe")
     assert "datacurve_deepswe" in {s.name for s in sources.REMOTE_SOURCES}
     assert "epoch_deepswe_external" not in {b.name for b in sources.LOCAL_BUNDLES}
     assert all("epoch_deepswe_external" not in family for family in families.FAMILIES.values())
@@ -104,6 +107,7 @@ def test_agentic_coding_answers_from_the_leaderboard_at_high_effort(
 ) -> None:
     """covers REQ-SRC-012 (D-216 clauses 1 and 3): from the leaderboard, the surface's best `high` run is
     Gemini 3.8 Flash's 73.8; GPT-6 Astra's `xhigh` 74.1, the board's top score, is not ranked as a `high` one."""
+    pin_agentic_to_deepswe(monkeypatch)  # D-265: written for DeepSWE, the board agentic-coding ranked on until D-265
     from app.adapter import main
 
     db = tmp_path / "built.db"
@@ -128,6 +132,7 @@ def test_a_night_the_site_fails_is_carried_and_the_surface_still_answers(
     holds. Through `build()`, the real entry point: the live artifact holds last night's leaderboard; tonight the
     site fails, the source is carried with its rows unchanged, no operator action names it, and `agentic-coding`
     answers from the carried board, never an empty one."""
+    pin_agentic_to_deepswe(monkeypatch)  # D-265: written for DeepSWE, the board agentic-coding ranked on until D-265
     import dataclasses
 
     from app.adapter import main

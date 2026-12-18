@@ -34,13 +34,16 @@ def test_the_six_agent_boards_are_declared_on_their_own_metric() -> None:
 
 
 def test_an_ips_board_never_shares_a_label_with_an_elo_board_or_a_surface() -> None:
-    """D-105: rankings join on benchmark and metric. An IPS label that an Elo board or a surface
-    also used would put two scales into one ranking."""
+    """D-105: rankings join on benchmark and metric. An IPS label that an Elo board, or a surface on
+    another metric, also used would put two scales into one ranking. D-265: `agentic-coding` ranks on
+    `Agent Arena` itself, on its own metric."""
     ips = {board.benchmark for board in AGENT}
     elo = {board.benchmark for board in ARENA_SLICES if board.metric == "elo"}
-    served = {b for spec in CATEGORIES.values() for b in (spec.primary_benchmark, spec.secondary_benchmark) if b}
-    assert len(ips) == len(AGENT) and not ips & elo and not ips & served
-    assert all(spec.metric != "ips" for spec in CATEGORIES.values())
+    assert len(ips) == len(AGENT) and not ips & elo
+    on_ips = {spec.primary_benchmark for spec in CATEGORIES.values() if spec.metric == "ips"}
+    assert on_ips == {"Agent Arena"} and on_ips <= ips
+    assert not ips & {b for spec in CATEGORIES.values() if spec.metric != "ips"
+                      for b in (spec.primary_benchmark, spec.secondary_benchmark) if b}
 
 
 
@@ -55,7 +58,7 @@ def test_an_agent_file_is_read_from_its_score_column_negative_values_kept() -> N
     board = next(b for b in AGENT if b.config == "agent")
     rows, refused = parse_arena_slices(_agent_file([0.13, -0.16, 0.0]), [board], source_url="u")
     parsed = rows[board.source_name]
-    assert sorted(r.score for r in parsed) == [-0.16, 0.0, 0.13]
+    assert sorted(r.score for r in parsed) == [-16.0, 0.0, 13.0]  # D-265: IPS points, the source's value x 100
     assert {(r.metric, r.harness, r.benchmark) for r in parsed} == {("ips", "arena-agent", board.benchmark)}
     assert refused[board.source_name] == 0
 

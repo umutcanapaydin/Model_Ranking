@@ -26,6 +26,7 @@ def _submission(model: str, agent: str, effort: str | None, shown: str, accuracy
         "metadata": {"date": date, "reasoning_effort": shown, "model_display": {"label": model}},
         "metrics": {"accuracy": accuracy, "accuracy_ci95_half_width": 3.5, "n_trials": 330, "total_cost_usd": cost},
         "disqualified_trials": [],
+        "leaderboard": "4-1-0",  # D-263 (#654): the board reads the 4.1.0 files only
     }
 
 
@@ -50,13 +51,13 @@ def _tb():  # imported lazily, so this file collects before the module exists
 def test_each_submission_is_a_row_at_its_accuracy_agent_effort_and_date() -> None:
     """covers REQ-SRC-012: the accuracy is TB 4.0's percentage; the agent is the harness; the run's
     effort is the submission's, and `none` or no effort is stored as unspecified."""
-    rows, skipped = _tb().parse_terminalbench_4(_raw(FILES), source="terminalbench_4", source_url=LISTING)
+    rows, skipped = _tb().parse_terminalbench_4(_raw(FILES), source="terminalbench_4_1", source_url=LISTING)
     assert skipped == 0
     by_name = {r.raw_name: r for r in rows}
     opus = by_name["anthropic/claude-opus-5-5"]
     assert (opus.score, opus.harness, opus.effort, opus.run_date, opus.cost_total) == (
         64.85, "claude-code", "max", "2026-09-22", 6620.5)
-    assert (opus.benchmark, opus.metric, opus.source) == ("Terminal-Bench 4.0", "% resolved", "terminalbench_4")
+    assert (opus.benchmark, opus.metric, opus.source) == ("Terminal-Bench 4.1", "% resolved", "terminalbench_4_1")
     assert by_name["z-ai/glm-5.3-flash"].effort is None
     assert by_name["gemini/gemini-3.8-flash"].effort == "high"
 
@@ -66,7 +67,7 @@ def test_a_submission_without_a_usable_accuracy_is_skipped_and_counted(accuracy:
     """covers REQ-SRC-012: a score outside 0..100, not a number, or missing is never stored."""
     bad = _submission("openai/gpt-6-sol", "codex", "max", "max", accuracy, "2026-09-22", 1.0)
     rows, skipped = _tb().parse_terminalbench_4(_raw({"bad.json": bad, "ok.json": OPUS}),
-                                                source="terminalbench_4", source_url=LISTING)
+                                                source="terminalbench_4_1", source_url=LISTING)
     assert [r.raw_name for r in rows] == ["anthropic/claude-opus-5-5"]
     assert skipped == 1
 
@@ -77,18 +78,18 @@ def test_a_body_that_is_not_a_submission_is_skipped_and_an_envelope_that_is_not_
 
     raw = json.dumps([{"file": "a.json", "body": "not json"}, {"file": "b.json", "body": "[]"},
                       {"file": "c.json", "body": json.dumps(OPUS)}, "not-an-entry"])
-    rows, skipped = _tb().parse_terminalbench_4(raw, source="terminalbench_4", source_url=LISTING)
+    rows, skipped = _tb().parse_terminalbench_4(raw, source="terminalbench_4_1", source_url=LISTING)
     assert [r.raw_name for r in rows] == ["anthropic/claude-opus-5-5"] and skipped == 3
     for envelope in ("{}", "null", "not json"):
         with pytest.raises(SourceError):
-            _tb().parse_terminalbench_4(envelope, source="terminalbench_4", source_url=LISTING)
+            _tb().parse_terminalbench_4(envelope, source="terminalbench_4_1", source_url=LISTING)
 
 
 def test_two_runs_of_one_model_agent_and_effort_keep_the_better() -> None:
     """covers REQ-SRC-012: the scores table holds one row per model, agent and effort."""
     again = _submission("anthropic/claude-opus-5-5", "claude-code", "max", "max", 60.0, "2026-09-30", 1.0)
     rows, skipped = _tb().parse_terminalbench_4(_raw({"a.json": again, "b.json": OPUS}),
-                                                source="terminalbench_4", source_url=LISTING)
+                                                source="terminalbench_4_1", source_url=LISTING)
     assert [(r.raw_name, r.score) for r in rows] == [("anthropic/claude-opus-5-5", 64.85)] and skipped == 1
 
 
@@ -102,7 +103,7 @@ def test_a_submission_without_a_model_name_is_named_by_its_display_label() -> No
     nameless["metadata"]["model_display"] = {"label": "DeepSeek V4.1 Flash 1017",  # type: ignore[index]
                                              "url": "https://openrouter.ai/deepseek/deepseek-v4.1-flash-1017"}
     rows, skipped = _tb().parse_terminalbench_4(_raw({"nameless.json": nameless, "ok.json": OPUS}),
-                                                source="terminalbench_4", source_url=LISTING)
+                                                source="terminalbench_4_1", source_url=LISTING)
     assert skipped == 0
     by_name = {r.raw_name: r for r in rows}
     row = by_name["DeepSeek V4.1 Flash 1017"]
@@ -117,7 +118,7 @@ def test_a_submission_with_no_model_name_and_no_usable_label_is_still_skipped(di
     nameless["source_filter"]["model_name"] = None  # type: ignore[index]
     nameless["metadata"]["model_display"] = display  # type: ignore[index]
     rows, skipped = _tb().parse_terminalbench_4(_raw({"nameless.json": nameless, "ok.json": OPUS}),
-                                                source="terminalbench_4", source_url=LISTING)
+                                                source="terminalbench_4_1", source_url=LISTING)
     assert [r.raw_name for r in rows] == ["anthropic/claude-opus-5-5"] and skipped == 1
 
 
@@ -129,7 +130,7 @@ def test_a_blank_model_name_is_not_replaced_by_the_display_label(model_name: str
     blank["source_filter"]["model_name"] = model_name  # type: ignore[index]
     blank["metadata"]["model_display"] = {"label": "DeepSeek V4.1 Flash 1017"}  # type: ignore[index]
     rows, skipped = _tb().parse_terminalbench_4(_raw({"blank.json": blank, "ok.json": OPUS}),
-                                                source="terminalbench_4", source_url=LISTING)
+                                                source="terminalbench_4_1", source_url=LISTING)
     assert [r.raw_name for r in rows] == ["anthropic/claude-opus-5-5"] and skipped == 1
 
 
@@ -162,11 +163,11 @@ def test_computer_use_ranks_on_terminal_bench_4_and_epochs_copy_of_2_0_is_gone()
     from app.workflows import board_tables, categories, families, sources
 
     spec = categories.CATEGORIES["computer-use"]
-    assert (spec.primary_source, spec.primary_benchmark) == ("terminalbench_4", "Terminal-Bench 4.0")
+    assert (spec.primary_source, spec.primary_benchmark) == ("terminalbench_4_1", "Terminal-Bench 4.1")
     # #379 (D-219 clause 3): OSWorld-Verified stands beside it; the primary stays.
-    assert families.FAMILIES["computer-use"] == ("terminalbench_4", "osworld_verified", "arena_agent")
-    assert "terminalbench_4" in families.FAMILIES["agentic-coding"]
-    assert "terminalbench_4" in {s.name for s in sources.REMOTE_SOURCES}
+    assert families.FAMILIES["computer-use"] == ("terminalbench_4_1", "osworld_verified", "arena_agent")
+    assert "terminalbench_4_1" in families.FAMILIES["agentic-coding"]
+    assert "terminalbench_4_1" in {s.name for s in sources.REMOTE_SOURCES}
     assert "epoch_terminalbench" not in {b.source_name for b in board_tables.EPOCH_BOARDS}
     assert all("epoch_terminalbench" not in family for family in families.FAMILIES.values())
 
@@ -175,7 +176,7 @@ def test_terminal_bench_is_credited_under_apache_2_0_with_its_repository() -> No
     """covers REQ-SRC-012 (D-194 clause 5): the citation and the Credits screen name the licence."""
     from app.workflows import board_tables, rank
 
-    citation = rank.SOURCE_ATTRIBUTION["terminalbench_4"]
+    citation = rank.SOURCE_ATTRIBUTION["terminalbench_4_1"]
     assert "Apache-2.0" in citation and "github.com/harbor-framework/terminal-bench" in citation
     assert citation in rank.ATTRIBUTIONS
     credit = board_tables.CREDITS["terminal_bench"]
@@ -231,7 +232,7 @@ def test_an_effort_the_schema_does_not_hold_skips_the_row_and_not_the_source() -
     """The review's M3: an unknown effort reaching the store would fail the whole source there."""
     odd = _submission("openai/gpt-6-sol", "codex", "ultra", "ultra", 49.39, "2026-09-22", 1.0)
     rows, skipped = _tb().parse_terminalbench_4(_raw({"odd.json": odd, "ok.json": OPUS}),
-                                                source="terminalbench_4", source_url=LISTING)
+                                                source="terminalbench_4_1", source_url=LISTING)
     assert [r.raw_name for r in rows] == ["anthropic/claude-opus-5-5"] and skipped == 1
 
 
@@ -240,7 +241,7 @@ def test_one_model_run_at_two_efforts_is_two_rows() -> None:
     collapsed them."""
     high = _submission("anthropic/claude-opus-5-5", "claude-code", "high", "high", 58.0, "2026-09-22", 1.0)
     rows, skipped = _tb().parse_terminalbench_4(_raw({"a.json": high, "b.json": OPUS}),
-                                                source="terminalbench_4", source_url=LISTING)
+                                                source="terminalbench_4_1", source_url=LISTING)
     assert sorted((r.effort, r.score) for r in rows) == [("high", 58.0), ("max", 64.85)] and skipped == 0
 
 

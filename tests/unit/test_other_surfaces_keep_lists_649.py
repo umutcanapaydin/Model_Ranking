@@ -27,9 +27,9 @@ def test_web_dev_and_agentic_coding_keep_their_declared_lists_when_all_boards_ar
 
 
 def test_computer_use_loses_osworld_verified_at_135_days_and_keeps_its_two_fresh_boards() -> None:
-    dates = {"terminalbench_4": _ago(20), "osworld_verified": _ago(135), "arena_agent": _ago(3)}
+    dates = {"terminalbench_4_1": _ago(20), "osworld_verified": _ago(135), "arena_agent": _ago(3)}
     led = families.led_family(families.FAMILIES["computer-use"], dates, TODAY)
-    assert led.boards == ("terminalbench_4", "arena_agent")
+    assert led.boards == ("terminalbench_4_1", "arena_agent")
     assert led.stale_boards == ("osworld_verified",)
     assert led.stale_primary is None
 
@@ -45,7 +45,7 @@ def client(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> TestClien
     _seeded_db(db)
     conn = connect(str(db))
     model = conn.execute("SELECT model_id FROM scores WHERE source = 'swebench' AND model_id IS NOT NULL").fetchone()[0]
-    boards = (("terminalbench_4", "Terminal-Bench 4", 20), ("osworld_verified", "OSWorld", 135),
+    boards = (("terminalbench_4_1", "Terminal-Bench 4", 20), ("osworld_verified", "OSWorld", 135),
               ("arena_agent", "Arena agent", 3), ("arena_webdev", "Arena WebDev", 1),
               ("arena_text_coding", "Arena text (coding)", 22), ("datacurve_deepswe", "DeepSWE", 30))
     for source, benchmark, days in boards:
@@ -63,7 +63,7 @@ def client(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> TestClien
 def test_the_categories_serve_each_surface_its_own_list(client: TestClient) -> None:
     served = {c["id"]: c for c in client.get("/v1/categories").json()["categories"]}
     assert served["web-dev"]["boards"] == ["arena_webdev", "arena_text_coding"]
-    assert served["agentic-coding"]["boards"] == ["datacurve_deepswe", "terminalbench_4", "arena_agent"]
-    assert served["computer-use"]["boards"] == ["terminalbench_4", "arena_agent"]
+    assert served["agentic-coding"]["boards"] == ["arena_agent", "terminalbench_4_1", "datacurve_deepswe"]  # D-265
+    assert served["computer-use"]["boards"] == ["terminalbench_4_1", "arena_agent"]
     assert served["computer-use"]["stale_boards"] == ["osworld_verified"]
     assert "osworld_verified" in {b["id"] for b in client.get("/v1/boards").json()["boards"]}

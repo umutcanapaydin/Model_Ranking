@@ -129,29 +129,28 @@ CATEGORIES: dict[str, CategorySpec] = {
         value_window=30.0,  # kept: ~4x the noise threshold; 13 candidates within reach of the top
         close_call=8.0,  # was 5; live 95% CIs still overlap for 64% of pairs 8-9 Elo apart
     ),
-    # M5 owner-delegated board decision: DeepSWE is a separate surface because its
-    # release dates are not evaluation dates and its harness materially disagrees
-    # with Epoch SWE-bench for Gemini. Q1 fixes comparison at one DATA-owned level.
+    # M5 owner-delegated board decision: agentic coding is a separate surface from `coding` (it was
+    # DeepSWE's, whose harness materially disagreed with Epoch SWE-bench for Gemini); D-265 moves it
+    # to Arena's agent board.
     "agentic-coding": CategorySpec(
         id="agentic-coding",
         title="Agentic coding",
-        primary_benchmark="DeepSWE",
-        metric="% resolved",
-        score_unit="points",
-        secondary_benchmark=None,
-        # D-216 (#265): Datacurve's own CC BY 4.0 dataset, in place of Epoch's copy of the board.
-        primary_source="datacurve_deepswe",
-        # The floor is taken over every effort level on the board, like every surface (D-148, D-159;
-        # the owner ruled 2026-09-23: no exception), though the surface ranks at `high`.
-        # D-216 clause 7 (#265): measured on Datacurve's own leaderboard (v1.1, compiled 2026-09-22), the list
-        # the source reads first, by `scripts/calibrate_surface.py` (`docs/research/d216-agentic-coding-calibration.json`,
-        # `docs/reviews/issue-265-agentic-coding-calibration.md`). 19 models ranked at `high`, all priced; five above
-        # the floor of 67.0. The tie margin is twice Datacurve's median run-to-run standard error (1.313); the
-        # window ends in the 3.4-point gap below the third model, at its half point (3.0, rounded up so it never
-        # falls below the tie margin). Epoch's copy's 6.0 / 1.5 were measured on a snapshot of the same list.
-        value_window=3.0,
-        close_call=2.6,
-        ranking_effort="high",
+        # D-265 (#651): Arena's agent board, the family's freshest board, in place of DeepSWE, whose newest job finished
+        # on 2026-09-01. Terminal-Bench 4.1 is the second benchmark, shown as evidence only (REQ-CAT-003).
+        primary_benchmark="Agent Arena",
+        metric="ips",
+        score_unit="IPS points",
+        secondary_benchmark="Terminal-Bench 4.1",
+        primary_source="arena_agent",
+        # Measured on Arena's agent board of 2026-12-17 by D-262's rule (web-dev's, M21-W1;
+        # `docs/research/issue-651-agentic-coding-calibration.json`), in IPS points (IPS x 100, D-265): 66 ranked
+        # models, each at its best-scored board name; the median gap between pairs whose published 95% intervals
+        # overlap is 1.45 (305 pairs), so the tie margin is 1.5; the window is four times the unrounded median, 5.8.
+        # The floor is derived from the served board (D-159). No effort policy: the board ranks each model at its
+        # best run, as `/v1/boards` and the phone's list already stand on it (DeepSWE's `high` policy, D-194
+        # clause 1, went with it). DeepSWE's 3.0 / 2.6 were measured on another scale (D-105).
+        value_window=5.8,
+        close_call=1.5,
     ),
     # ── D-127's new surfaces ────────────────────────────────────────────────────────────────────
     #
@@ -211,18 +210,22 @@ CATEGORIES: dict[str, CategorySpec] = {
     "computer-use": CategorySpec(
         id="computer-use",
         title="Operating a computer",
-        primary_benchmark="Terminal-Bench 4.0",
+        primary_benchmark="Terminal-Bench 4.1",
         metric="% resolved",
         score_unit="points",
         secondary_benchmark=None,
-        primary_source="terminalbench_4",
-        # D-194 clause 4 (#265): measured on TB 4.0 by `scripts/calibrate_surface.py`
+        # D-263 (#654): Terminal-Bench's 4.1.0 runs only, a board of their own; the board that ranked 4.0.0 and
+        # unversioned runs beside them is removed. Measured on it by D-194 clause 4's rule
+        # (`docs/research/issue-654-computer-use-calibration.json`): twice the median of the 38 files' standard
+        # error (1.577) is 3.2; the window is 10.0, seven candidates.
+        primary_source="terminalbench_4_1",
+        # D-194 clause 4 (#265): first measured on TB 4.0 by `scripts/calibrate_surface.py`
         # (`docs/research/d194-computer-use-calibration.json`). 21 models, all priced; the tie margin is
         # twice the board's median standard error, and the window ends in the 6.1-point gap below the
         # fourth model, so it never splits two models the board cannot tell apart. TB 2.0's 5.0 / 0.8
         # were measured on another scale (D-105).
         value_window=10.0,
-        close_call=3.3,
+        close_call=3.2,
     ),
     "abstract": CategorySpec(
         id="abstract",

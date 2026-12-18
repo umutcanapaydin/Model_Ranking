@@ -28,6 +28,7 @@ from app.workflows.refresh import (
     serving_summary,
 )
 
+from .agentic_board import pin_agentic_to_deepswe
 from .coding_board import elo
 from .test_api_v1 import _seeded_db
 
@@ -405,7 +406,7 @@ def test_a_price_moving_below_the_published_precision_is_not_a_change(tmp_path: 
 
 
 def test_the_same_rows_under_a_different_surface_are_a_different_fingerprint(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Why the surface NAME is hashed and not only its rows.
 
@@ -414,6 +415,7 @@ def test_the_same_rows_under_a_different_surface_are_a_different_fingerprint(
     produces the identical hash. That is a category silently swapping its content while the refresh
     reports nothing changed, and a mutant deleting that line walked through every other test here.
     """
+    pin_agentic_to_deepswe(monkeypatch)  # D-265: written for DeepSWE, the board agentic-coding ranked on until D-265
     def one_row_under(path: Path, benchmark: str, metric: str) -> Path:
         """Exactly ONE score row in the whole artifact, under the named benchmark.
 

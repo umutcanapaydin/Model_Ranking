@@ -57,6 +57,7 @@ from app.clients.arena_slices import ARENA_SLICES, ArenaSlice, fetch_slices
 from app.clients.epoch_board import EpochBoard, parse_board, read_bundle_file
 from app.clients.protocols import SourceError, cycle_budget
 from app.workflows import access, model_age
+from app.workflows.board_tables import IPS_BAND, IPS_METRIC
 from app.workflows.epoch import committed_last_verified
 from app.workflows.ingest import RunContext, SourceReport, _calendar_date, _store_scores
 from app.workflows.plans import ingest_plans
@@ -329,7 +330,7 @@ class Carry:
             # A date is a calendar date, and a source whose live rows hold a score that is not finite
             # is not carried: it fails as an unreachable source would.
             rows_by_table, sound = _as_stored(rows_by_table)
-            if not sound:
+            if not sound or _ips_before_scale(rows_by_table):
                 return "absent"
             age, stamp = self.age_days(live, source)
         except sqlite3.Error:
@@ -378,6 +379,20 @@ def _live_rows(conn: sqlite3.Connection, live: sqlite3.Connection,
         rows_by_table[table] = (shared, live.execute(
             f"SELECT {select} FROM {table} WHERE source = ?", (source,)).fetchall())  # noqa: S608
     return rows_by_table
+
+
+def _ips_before_scale(rows_by_table: dict[str, tuple[list[str], list[tuple[object, ...]]]]) -> bool:
+    """D-265 (#651): whether the live artifact holds an agent board as the source's own IPS fraction, written before
+    the build stored it in IPS points (`board_tables.IPS_SCALE`). Such a board is not carried: ranked under thresholds
+    measured in points, every model would read as a close call. It fails as an unreachable source does, and the
+    night's own-board guard says so. Read from the values: a board in points spans tens of points (-25 to 35 on
+    2026-12-17); one in fractions lies inside the source's band, every value under 1 in size."""
+    shared, rows = rows_by_table.get("scores", ([], []))
+    if not rows or "metric" not in shared or "score" not in shared:
+        return False
+    metric_at, score_at = shared.index("metric"), shared.index("score")
+    ips = [row[score_at] for row in rows if row[metric_at] == IPS_METRIC]
+    return bool(ips) and all(isinstance(v, (int, float)) and IPS_BAND[0] < v < IPS_BAND[1] for v in ips)
 
 
 def _as_stored(

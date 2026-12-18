@@ -25,6 +25,7 @@ from app.workflows.rank import build_price_medians
 from app.workflows.registry import reconcile
 from app.workflows.schema import connect
 
+from .agentic_board import ingest_agent
 from .coding_board import ingest_coding
 
 # Trap 2, frozen as an ALLOWLIST. This is the third formulation and the reason for each step is
@@ -159,6 +160,7 @@ def _seeded_db(path: Path) -> None:
     ingest_swebench(conn, FakeRawSource("swebench", SWEBENCH), run)
     ingest_coding(conn, SWEBENCH, run)  # D-262 (#653): `coding` ranks on Arena's coding board
     ingest_datacurve(conn, FakeRawSource("datacurve_deepswe", DEEPSWE), run)
+    ingest_agent(conn, DEEPSWE, run)  # D-265 (#651): `agentic-coding` ranks on Arena's agent board
     reconcile(conn)
     # M7-W2: production builds the price medians in `app.workflows.build`, not inside
     # `recommend()`. A fixture that reconciles is standing in for that build, so it does

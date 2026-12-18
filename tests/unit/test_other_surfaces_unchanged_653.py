@@ -17,16 +17,16 @@ from app.workflows.families import FAMILIES
 # (surface, primary_source, primary_benchmark, metric, score_unit, secondary_benchmark, value_window, close_call, family)
 BEFORE = (
     ("assistant", "arena", "Arena text", "elo", "Elo", None, 30.0, 8.0, ("arena",)),
-    ("agentic-coding", "datacurve_deepswe", "DeepSWE", "% resolved", "points", None, 3.0, 2.6,
-     ("datacurve_deepswe", "terminalbench_4", "arena_agent")),
+    ("agentic-coding", "arena_agent", "Agent Arena", "ips", "IPS points", "Terminal-Bench 4.1", 5.8, 1.5,  # D-265 (#651)
+     ("arena_agent", "terminalbench_4_1", "datacurve_deepswe")),
     ("everyday", "epoch_eci", "Epoch Capabilities Index", "ECI", "ECI", "MMLU", 3.0, 0.5,
      ("epoch_eci", "arena", "epoch_mmlu", "livebench", "simplebench")),
     ("expert", "epoch_gpqa", "GPQA Diamond", "% correct", "points", None, 5.0, 5.0,
      ("epoch_gpqa", "arena_text_expert", "epoch_mmlu")),
     ("mathematics", "epoch_aime", "AIME (mock)", "% correct", "points", None, 10.0, 9.5,
      ("epoch_aime", "epoch_frontiermath", "epoch_frontiermath_t4", "arena_text_math")),
-    ("computer-use", "terminalbench_4", "Terminal-Bench 4.0", "% resolved", "points", None, 10.0, 3.3,
-     ("terminalbench_4", "osworld_verified", "arena_agent")),
+    ("computer-use", "terminalbench_4_1", "Terminal-Bench 4.1", "% resolved", "points", None, 10.0, 3.2,  # D-263 (#654)
+     ("terminalbench_4_1", "osworld_verified", "arena_agent")),
     ("abstract", "arc_agi_2", "ARC-AGI-2 (public eval)", "% correct", "points", None, 9.5, 8.8,
      ("arc_agi_2", "epoch_chess", "epoch_mystery")),
     ("web-dev", "arena_webdev", "Arena WebDev", "elo", "Elo", None, 37.3, 9.3, ("arena_webdev", "arena_text_coding")),

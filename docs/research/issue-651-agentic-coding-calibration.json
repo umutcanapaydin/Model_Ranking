@@ -1,0 +1,80 @@
+{
+  "surface": "agentic-coding",
+  "issue": "#651",
+  "source": "arena_agent",
+  "benchmark": "Agent Arena",
+  "scale": "IPS x 100 (D-265)",
+  "board_publish_date": "2026-12-17",
+  "intervals_from": "lmarena-ai/leaderboard-dataset agent/latest-00000-of-00001.parquet, category 'overall', score_ci_lower/score_ci_upper",
+  "method": "D-262's (web-dev's, M21-W1): close_call = median score gap between ranked models (each at its best-scored board name) whose published 95% intervals overlap; value_window = 4 x close_call (unrounded); the floor is derived from the served board (D-159)",
+  "board_rows": 75,
+  "ranked_population": 66,
+  "overlapping_pairs": 305,
+  "median_gap_unrounded": 1.4543309938041544,
+  "close_call": 1.5,
+  "value_window": 5.8,
+  "models_within_window": 2,
+  "top_ranked": [
+    {
+      "model": "Claude Fable 5.2",
+      "ips_x100": 34.52,
+      "board_name": "Claude Fable 5.2 (Max)"
+    },
+    {
+      "model": "GPT-6.3 Astra",
+      "ips_x100": 29.08,
+      "board_name": "GPT-6.3 Astra (Max)"
+    },
+    {
+      "model": "Claude Opus 5.5",
+      "ips_x100": 27.43,
+      "board_name": "Claude Opus 5.5 (Max)"
+    },
+    {
+      "model": "Gemini 4 Neon",
+      "ips_x100": 24.02,
+      "board_name": "Gemini 4 Neon (xHigh)"
+    },
+    {
+      "model": "Gemini 4 Carbon",
+      "ips_x100": 21.1,
+      "board_name": "Gemini 4 Carbon (High)"
+    },
+    {
+      "model": "Claude Sonnet 5.5",
+      "ips_x100": 17.7,
+      "board_name": "Claude Sonnet 5.5 (Max)"
+    },
+    {
+      "model": "Claude Fable 5.1",
+      "ips_x100": 16.28,
+      "board_name": "Claude Fable 5.1 (Max)"
+    },
+    {
+      "model": "Gemini 4 Hydrogen",
+      "ips_x100": 16.18,
+      "board_name": "Gemini 4 Hydrogen (xHigh)"
+    },
+    {
+      "model": "GPT 6 Astra",
+      "ips_x100": 15.59,
+      "board_name": "GPT-6 Astra (Max)"
+    },
+    {
+      "model": "GPT-6.2 Astra",
+      "ips_x100": 14.16,
+      "board_name": "GPT-6.2 Astra (Max)"
+    },
+    {
+      "model": "GPT-6.1 Terra",
+      "ips_x100": 13.07,
+      "board_name": "GPT-6.1 Terra (Max)"
+    },
+    {
+      "model": "GPT 6.1 Sol",
+      "ips_x100": 13.04,
+      "board_name": "GPT-6.1 Sol (Max)"
+    }
+  ],
+  "decision": "D-265"
+}

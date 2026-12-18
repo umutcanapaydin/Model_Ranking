@@ -24,6 +24,7 @@ from app.workflows.categories import CATEGORIES
 from app.workflows.rank import category_ranking
 from app.workflows.recommend import pareto_frontier, secondary_age_days
 
+from .agentic_board import pin_agentic_to_deepswe
 from .coding_board import pin_coding_to_swe_bench
 from .test_api_v1 import _seeded_db
 
@@ -210,11 +211,12 @@ def test_discovery_answers_without_an_artifact_and_says_the_age_is_unknown(
     assert all(entry["secondary_age_days"] is None for entry in served.values())
 
 
-def test_an_undated_surface_names_its_benchmark_on_the_live_route(seeded: Path) -> None:
+def test_an_undated_surface_names_its_benchmark_on_the_live_route(seeded: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """REQ-UNC-003: the undated source is NAMED on screen, through the real entry point.
 
     The fixture's DeepSWE board carries no run date (its job file names no finish), so it is undated.
     """
+    pin_agentic_to_deepswe(monkeypatch)  # D-265: written for DeepSWE, the board agentic-coding ranked on until D-265
     body = TestClient(adapter.app).get("/v1/recommendations", params={"task": "agentic-coding"})
     answer = body.json()["answers"][0]
 

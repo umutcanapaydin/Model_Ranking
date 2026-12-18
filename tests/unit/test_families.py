@@ -100,7 +100,8 @@ def test_no_family_counts_one_board_twice_through_its_facets() -> None:
 
 
 #: A surface's second benchmark, by the board that publishes it.
-SECONDARY_BOARD = {"Arena WebDev": "arena_webdev", "MMLU": "epoch_mmlu"}  # D-262 (#653): coding's second
+SECONDARY_BOARD = {"Arena WebDev": "arena_webdev", "MMLU": "epoch_mmlu",  # D-262 (#653): coding's second
+                   "Terminal-Bench 4.1": "terminalbench_4_1"}  # D-265 (#651): agentic-coding's second
 
 
 def test_each_surfaces_second_benchmark_is_in_its_family() -> None:
