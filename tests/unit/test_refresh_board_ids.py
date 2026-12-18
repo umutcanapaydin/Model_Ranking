@@ -91,13 +91,13 @@ def test_a_re_spelled_board_publishes_and_records_the_re_spellings(tmp_path: Pat
 
 def _new_models(conn: sqlite3.Connection) -> None:
     """Five rows for models neither board had: 5 of 17 is over the quarter (D-132)."""
-    for source, benchmark, metric in (("swebench", "SWE-bench Verified", "% resolved"),
+    for source, benchmark, metric in (("arena_text_coding", "Arena text (coding)", "elo"),
                                       (SLICE.source, SLICE.benchmark, "elo")):
         conn.executemany(
             "INSERT INTO scores (model_id, raw_name, source, benchmark, metric, score, harness, effort,"
             " source_url, observed_at) VALUES (?, ?, ?, ?, ?, 50, ?, 'unspecified', 'fixture://x', 't')",
             [(f"fresh-{i}", f"Fresh {i}", source, benchmark, metric,
-              "none" if source == "swebench" else "arena-crowd") for i in range(5)],
+              "none" if source == "arena_text_coding" else "arena-crowd") for i in range(5)],
         )
 
 
@@ -334,7 +334,7 @@ def _night(tmp_path: Path, change: Change) -> tuple[dict[str, object], int]:
 def _two_new_coding_models(conn: sqlite3.Connection) -> None:
     conn.executemany(
         "INSERT INTO scores (model_id, raw_name, source, benchmark, metric, score, harness, effort, source_url,"
-        " observed_at) VALUES (?, ?, 'swebench', 'SWE-bench Verified', '% resolved', 40, 'none', 'unspecified',"
+        " observed_at) VALUES (?, ?, 'arena_text_coding', 'Arena text (coding)', 'elo', 40, 'none', 'unspecified',"
         " 'fixture://x', 't')", [(f"fresh-{i}", f"Fresh {i}") for i in range(2)])
 
 
@@ -438,7 +438,7 @@ def test_of_several_boards_that_changed_the_figure_names_the_one_nearest_its_lim
         conn.execute("DELETE FROM scores WHERE source = ? AND raw_name IN ('Probe 00', 'Probe 01')", (SLICE.source,))
         conn.execute(
             "INSERT INTO scores (model_id, raw_name, source, benchmark, metric, score, harness, effort, source_url,"
-            " observed_at) VALUES ('fresh-0', 'Fresh 0', 'swebench', 'SWE-bench Verified', '% resolved', 40, 'none',"
+            " observed_at) VALUES ('fresh-0', 'Fresh 0', 'arena_text_coding', 'Arena text (coding)', 'elo', 40, 'none',"
             " 'unspecified', 'fixture://x', 't')")
 
     line, code = _night(tmp_path, both)

@@ -31,6 +31,15 @@ from app.workflows.ingest import ingest_aider, ingest_litellm, ingest_swebench
 from app.workflows.schema import connect
 from app.workflows.sources import RemoteSource
 
+from .coding_board import pin_coding_to_swe_bench
+
+
+@pytest.fixture(autouse=True)
+def _coding_on_swe_bench(monkeypatch: pytest.MonkeyPatch) -> None:
+    """D-262 (#653): this file tests the empty-answer reasons on SWE-bench Verified, `coding`'s board before D-262."""
+    pin_coding_to_swe_bench(monkeypatch)
+
+
 PRICING = json.dumps(
     {
         "gpt-5": {"mode": "chat", "input_cost_per_token": 1.25e-06, "output_cost_per_token": 1e-05},

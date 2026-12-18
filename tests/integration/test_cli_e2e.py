@@ -22,6 +22,7 @@ def _build_db(tmp_path: Path) -> Path:
     from app.workflows.ingest import RunContext, ingest_litellm, ingest_swebench
     from app.workflows.rank import build_price_medians
     from app.workflows.registry import reconcile
+    from tests.unit.coding_board import ingest_coding
 
     pricing = json.dumps(
         {
@@ -66,6 +67,7 @@ def _build_db(tmp_path: Path) -> Path:
     run = RunContext(observed_at="2026-08-10T00:00:00+00:00")
     ingest_litellm(conn, FakeRawSource("litellm", pricing), run)
     ingest_swebench(conn, FakeRawSource("swebench", scores), run)
+    ingest_coding(conn, scores, run)  # D-262 (#653): `coding` ranks on Arena's coding board
     reconcile(conn)
     # M7-W2: production builds the price medians in `app.workflows.build`, not inside
     # `recommend()`. A fixture that reconciles is standing in for that build, so it does
@@ -112,9 +114,10 @@ def test_cli_end_to_end_three_picks(tmp_path: Path) -> None:
     assert [p["label"] for p in payload["picks"]] == ["best_quality", "best_value", "budget_pick"]
     assert payload["picks"][0]["model"] == "Claude Opus 4.5"
     assert payload["task"] == "coding"
-    # W4 review BLOCKING-2: cite what this run actually read (swebench + pricing), and
-    # do not claim Epoch, which this fixture never ingests.
-    assert any("swebench.com" in source for source in payload["sources"])
+    # W4 review BLOCKING-2: cite what this run actually read (Arena's coding board since D-262, and pricing), and
+    # do not claim Epoch, which this fixture never ingests, nor SWE-bench, which `coding` no longer reads.
+    assert any("lmarena-ai/leaderboard-dataset" in source for source in payload["sources"])
+    assert not any("swebench.com" in source for source in payload["sources"])
     assert any("litellm" in source for source in payload["sources"])
     assert not any("Epoch AI" in source for source in payload["sources"])
 

@@ -23,6 +23,15 @@ from app.workflows.rosters import (
 )
 from app.workflows.schema import connect
 
+from .coding_board import pin_coding_to_swe_bench
+
+
+@pytest.fixture(autouse=True)
+def _coding_on_swe_bench(monkeypatch: pytest.MonkeyPatch) -> None:
+    """D-262 (#653): this file tests the roster rules on SWE-bench Verified, `coding`'s board before D-262."""
+    pin_coding_to_swe_bench(monkeypatch)
+
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SEED_ROSTERS = REPO_ROOT / "data" / "rosters.yaml"
 SEED_PLANS = REPO_ROOT / "data" / "plans.yaml"

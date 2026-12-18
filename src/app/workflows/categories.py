@@ -100,13 +100,20 @@ CATEGORIES: dict[str, CategorySpec] = {
     "coding": CategorySpec(
         id="coding",
         title="Coding",
-        primary_benchmark="SWE-bench Verified",
-        metric="% resolved",
-        score_unit="points",
-        secondary_benchmark="Aider polyglot",
-        primary_source="swebench",
-        value_window=6.0,
-        close_call=1.5,
+        # D-262 (#653): Arena's coding board, the board the phone's combined list leads with since D-261, in place
+        # of SWE-bench Verified, whose own board stopped on 2026-02-26. Arena WebDev is the second benchmark, shown
+        # as evidence only (REQ-CAT-003).
+        primary_benchmark="Arena text (coding)",
+        metric="elo",
+        score_unit="Elo",
+        secondary_benchmark="Arena WebDev",
+        primary_source="arena_text_coding",
+        # Measured on Arena's coding board of 2026-11-22 by web-dev's rule (M21-W1;
+        # `docs/research/issue-653-coding-calibration.json`): 234 ranked models; the median gap between pairs whose
+        # published 95% intervals overlap is 9.6 Elo (3,268 pairs); the window is four times it, 38.3 Elo, which
+        # leaves 8 models within reach of the leader. Elo thresholds are NOT comparable to the percentage ones (D-105).
+        value_window=38.3,
+        close_call=9.6,
     ),
     "assistant": CategorySpec(
         id="assistant",

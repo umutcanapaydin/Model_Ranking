@@ -25,6 +25,8 @@ from app.workflows.rank import build_price_medians
 from app.workflows.registry import reconcile
 from app.workflows.schema import connect
 
+from .coding_board import ingest_coding
+
 # Trap 2, frozen as an ALLOWLIST. This is the third formulation and the reason for each step is
 # worth keeping, because the class is the one this project keeps paying for.
 #
@@ -155,6 +157,7 @@ def _seeded_db(path: Path) -> None:
     run = RunContext(observed_at="2026-08-16T00:00:00+00:00")
     ingest_litellm(conn, FakeRawSource("litellm", PRICING), run)
     ingest_swebench(conn, FakeRawSource("swebench", SWEBENCH), run)
+    ingest_coding(conn, SWEBENCH, run)  # D-262 (#653): `coding` ranks on Arena's coding board
     ingest_datacurve(conn, FakeRawSource("datacurve_deepswe", DEEPSWE), run)
     reconcile(conn)
     # M7-W2: production builds the price medians in `app.workflows.build`, not inside
@@ -371,6 +374,7 @@ def test_health_covers_every_source_behind_the_benchmark_not_just_the_declared_o
     had not looked at — a positive false claim of freshness, which is worse than the silence it
     replaced.
     """
+    import dataclasses
     import datetime as dt
 
     from app.adapter import main as adapter
@@ -394,7 +398,11 @@ def test_health_covers_every_source_behind_the_benchmark_not_just_the_declared_o
     conn = adapter.open_readonly(db)
     try:
         # Three days after the swebench rows: that source alone would read FRESH.
-        health = adapter._source_health_json(conn, CATEGORIES["coding"], today=dt.date(2026, 3, 1))
+        # D-262 (#653): `coding` ranks on Arena's coding board now; SWE-bench Verified, which two sources still
+        # publish, is the case this test was built on, so the spec it is read through says so.
+        swe = dataclasses.replace(CATEGORIES["coding"], primary_benchmark="SWE-bench Verified", metric="% resolved",
+                                  primary_source="swebench")
+        health = adapter._source_health_json(conn, swe, today=dt.date(2026, 3, 1))
     finally:
         conn.close()
 

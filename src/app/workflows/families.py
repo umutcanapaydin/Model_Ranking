@@ -8,7 +8,7 @@ A board stands in a family when it measures the task itself, and a family holds 
 each source: Arena publishes slices of one vote (its text, vision and agent boards), and a board beside
 its own slice would let that source outvote the others (the W1 review's M1). Two publishers of one
 benchmark are two measurements (D-168 clause 5), as SWE-bench's own board and Epoch's once did in
-`coding` (until D-261). The boards that narrow a question instead (a language, a domain, another facet) stand outside
+`coding` (until D-261 and D-262). The boards that narrow a question instead (a language, a domain, another facet) stand outside
 every family, each with its reason; the ones the app's refinement table names are added by the
 question (D-168, M20-W3). A board may stand in two families: Terminal-Bench measures both agentic
 coding and operating a computer.
@@ -23,9 +23,8 @@ from dataclasses import dataclass
 
 #: surface -> its family, the primary board first (`categories.CATEGORIES[surface].primary_source`).
 FAMILIES: dict[str, tuple[str, ...]] = {
-    # D-261 (#649): Arena's coding and WebDev boards answer; `swebench` and `aider` stay declared only as the engine's
-    # own primary and second benchmark, and D-260 leaves them out of the served list while their sources stay stopped.
-    "coding": ("swebench", "arena_text_coding", "arena_webdev", "aider"),
+    # D-261 (#649), D-262 (#653): Arena's coding and WebDev boards, the engine's own answer ranking on the first.
+    "coding": ("arena_text_coding", "arena_webdev"),
     "agentic-coding": ("datacurve_deepswe", "terminalbench_4", "arena_agent"),
     "assistant": ("arena",),
     "everyday": ("epoch_eci", "arena", "epoch_mmlu", "livebench", "simplebench"),  # #379 (D-219 clause 3)
@@ -70,6 +69,8 @@ _VISION_FACET = "a facet of Arena's vision board that names no surface's task"
 
 #: board -> why it stands in no family.
 OUTSIDE_FAMILIES: dict[str, str] = {
+    "swebench": "D-262: SWE-bench Verified's own board, stopped on 2026-02-26; `coding` ranks on Arena's coding board",
+    "aider": "D-262: Aider's polyglot board, stopped on 2025-10-03; `coding` ranks on Arena's coding board",
     "epoch_swe_bench_verified": "D-261: Epoch's SWE-bench Verified copy, reviewed Flawed and stopped on 2026-06-25; "
     "`coding` is answered from Arena's coding and WebDev boards",
     "arena_text_chinese": _LANGUAGE,

@@ -23,6 +23,14 @@ import pytest
 
 from app.workflows.schema import connect
 
+from .coding_board import pin_coding_to_swe_bench
+
+
+@pytest.fixture(autouse=True)
+def _coding_on_swe_bench(monkeypatch: pytest.MonkeyPatch) -> None:
+    """D-262 (#653): this file tests the roster window on SWE-bench Verified, `coding`'s board before D-262."""
+    pin_coding_to_swe_bench(monkeypatch)
+
 
 def _roster_window(conn: sqlite3.Connection) -> int:
     """The window the persisted roster config carries, however it is stored."""

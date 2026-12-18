@@ -33,7 +33,15 @@ from app.workflows.rank import export_ranking, read_export_csv
 from app.workflows.recommend import Pick, Recommendation, recommend
 from app.workflows.schema import connect
 
+from .coding_board import pin_coding_to_swe_bench
 from .test_api_v1 import _seeded_db
+
+
+@pytest.fixture(autouse=True)
+def _coding_on_swe_bench(monkeypatch: pytest.MonkeyPatch) -> None:
+    """D-262 (#653): this file tests the serializers' parity on SWE-bench Verified, `coding`'s board before D-262."""
+    pin_coding_to_swe_bench(monkeypatch)
+
 
 #: `Recommendation` fields the /v1 envelope deliberately relocates rather than drops. `task` becomes
 #: the answer's `surface`; `budget` moves to the envelope's `query`, because it is one query for all

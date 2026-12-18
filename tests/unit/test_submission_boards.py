@@ -27,7 +27,7 @@ from app.workflows.refresh import degradations, fingerprint_of, upward_anomalies
 from .test_accepted_additions import OWN, _arrive, _both, _names
 from .test_refresh_board_ids import SLICE, Change, _boards
 
-#: The probe's submission board: `coding`'s own board (SWE-bench Verified in the fixture).
+#: The probe's submission board: `coding`'s own board (Arena's coding board since D-262, #653).
 SUBMITTED = (OWN,)
 
 
@@ -43,14 +43,14 @@ def _arrive_priced(count: int, *, in_m: float = 2.0, out_m: float = 6.0, rows: i
                          (model, in_m, out_m))
             conn.executemany(
                 "INSERT INTO scores (model_id, raw_name, source, benchmark, metric, score, harness, effort,"
-                " source_url, observed_at) VALUES (?, ?, 'swebench', 'SWE-bench Verified', '% resolved', 50,"
+                " source_url, observed_at) VALUES (?, ?, 'arena_text_coding', 'Arena text (coding)', 'elo', 50,"
                 " ?, 'unspecified', 'fixture://x', 't')",
                 [(model, f"Fresh {i}", f"harness-{r}") for r in range(rows)])
     return change
 
 
 def _lose_served(conn: sqlite3.Connection) -> None:
-    conn.execute("DELETE FROM scores WHERE source = 'swebench' AND model_id = 'probe-00'")
+    conn.execute("DELETE FROM scores WHERE source = 'arena_text_coding' AND model_id = 'probe-00'")
 
 
 def _reprice_served(conn: sqlite3.Connection) -> None:
@@ -175,7 +175,7 @@ def test_a_submission_board_no_surface_ranks_on_fails_closed() -> None:
 
 def test_the_night_publishes_the_arrivals_and_records_them(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Through `refresh()`: the night reads `SUBMISSION_BOARDS`, publishes, and lists each admitted name."""
-    monkeypatch.setattr(refresh, "SUBMISSION_BOARDS", {"swebench": "the probe's submission board"})
+    monkeypatch.setattr(refresh, "SUBMISSION_BOARDS", {"arena_text_coding": "the probe's submission board"})
     live = _boards(tmp_path / "advisor.db")
 
     def build(argv: list[str]) -> int:
@@ -214,7 +214,7 @@ def _unlinked(*names: str, effort: str = "low") -> Change:
     def change(conn: sqlite3.Connection) -> None:
         conn.executemany(
             "INSERT INTO scores (model_id, raw_name, source, benchmark, metric, score, harness, effort,"
-            " source_url, observed_at) VALUES (NULL, ?, 'swebench', 'SWE-bench Verified', '% resolved', 50, ?, ?,"
+            " source_url, observed_at) VALUES (NULL, ?, 'arena_text_coding', 'Arena text (coding)', 'elo', 50, ?, ?,"
             " 'fixture://x', 't')", [(raw, f"harness-u{i}", effort) for i, raw in enumerate(names)])
     return change
 
@@ -276,7 +276,7 @@ def test_m2_unlinked_arrivals_over_half_the_board_are_judged_as_before(tmp_path:
 def test_m1_a_refused_night_records_what_the_guards_set_aside(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """`admitted` is what the growth guards set aside, published or not: here a price change on the served models
     refuses the night, and the record still names the five arrivals the guards did not count."""
-    monkeypatch.setattr(refresh, "SUBMISSION_BOARDS", {"swebench": "the probe's submission board"})
+    monkeypatch.setattr(refresh, "SUBMISSION_BOARDS", {"arena_text_coding": "the probe's submission board"})
     live = _boards(tmp_path / "advisor.db")
 
     def build(argv: list[str]) -> int:

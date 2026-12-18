@@ -28,6 +28,7 @@ from app.workflows.refresh import (
     serving_summary,
 )
 
+from .coding_board import elo
 from .test_api_v1 import _seeded_db
 
 
@@ -36,9 +37,11 @@ def _artifact(path: Path, *, top_score: float = 74.5, stamp: str = "t0") -> Path
     _seeded_db(path)
     conn = sqlite3.connect(path)
     try:
+        # D-262 (#653): `coding` ranks on Arena's coding board; `top_score` is its leader's, on that board's scale.
         conn.execute(
-            "UPDATE scores SET score = ? WHERE score = (SELECT max(score) FROM scores)",
-            (top_score,),
+            "UPDATE scores SET score = ? WHERE source = 'arena_text_coding'"
+            " AND score = (SELECT max(score) FROM scores WHERE source = 'arena_text_coding')",
+            (elo(top_score),),
         )
         # `observed_at` moves on every real build and must never reach the fingerprint.
         conn.execute("UPDATE scores SET observed_at = ?", (stamp,))
@@ -123,7 +126,7 @@ def test_a_surface_going_blind_changes_the_fingerprint(tmp_path: Path) -> None:
     blinded = _artifact(tmp_path / "blind.db")
     conn = sqlite3.connect(blinded)
     try:
-        conn.execute("DELETE FROM scores WHERE benchmark = 'SWE-bench Verified'")
+        conn.execute("DELETE FROM scores WHERE benchmark = 'Arena text (coding)'")
         conn.commit()
     finally:
         conn.close()
@@ -283,12 +286,12 @@ def test_the_engine_serves_a_replaced_artifact_without_a_restart(
         answer = next(a for a in body["answers"] if a["surface"] == "coding")
         return float(answer["picks"][0]["score"])
 
-    assert leader() == pytest.approx(74.5)
+    assert leader() == pytest.approx(elo(74.5))
 
     replacement = _artifact(tmp_path / "next.db", top_score=81.25)
     replacement.replace(live)
 
-    assert leader() == pytest.approx(81.2), (
+    assert leader() == pytest.approx(round(elo(81.25), 1)), (
         "the engine kept serving the replaced artifact's data; a refresh would publish into a "
         "process that never reads it"
     )
@@ -411,7 +414,7 @@ def test_the_same_rows_under_a_different_surface_are_a_different_fingerprint(
     produces the identical hash. That is a category silently swapping its content while the refresh
     reports nothing changed, and a mutant deleting that line walked through every other test here.
     """
-    def one_row_under(path: Path, benchmark: str) -> Path:
+    def one_row_under(path: Path, benchmark: str, metric: str) -> Path:
         """Exactly ONE score row in the whole artifact, under the named benchmark.
 
         The construction has to be this austere to produce a real collision. An earlier version
@@ -432,17 +435,17 @@ def test_the_same_rows_under_a_different_surface_are_a_different_fingerprint(
             conn.execute(
                 "INSERT INTO scores (model_id, raw_name, source, benchmark, metric, score,"
                 " harness, effort, source_url, observed_at) VALUES ('claude-4.5-opus',"
-                " 'Claude 4.5 Opus', 'swebench', ?, '% resolved', 74.5, 'none', 'high',"
+                " 'Claude 4.5 Opus', 'swebench', ?, ?, 74.5, 'none', 'high',"
                 " 'fixture://x', 't')",
-                (benchmark,),
+                (benchmark, metric),
             )
             conn.commit()
         finally:
             conn.close()
         return path
 
-    coding = one_row_under(tmp_path / "coding.db", "SWE-bench Verified")
-    agentic = one_row_under(tmp_path / "agentic.db", "DeepSWE")
+    coding = one_row_under(tmp_path / "coding.db", "Arena text (coding)", "elo")  # D-262 (#653)
+    agentic = one_row_under(tmp_path / "agentic.db", "DeepSWE", "% resolved")
 
     # Fixture assumption, asserted: BOTH artifacts must actually rank their one row, or this is
     # "something versus nothing" and proves nothing about surface identity.
@@ -633,7 +636,7 @@ def _wide(path: Path, *, models: int = 12, keep: int | None = None) -> Path:
     _artifact(path)
     conn = sqlite3.connect(path)
     try:
-        conn.execute("DELETE FROM scores WHERE benchmark = 'SWE-bench Verified'")
+        conn.execute("DELETE FROM scores WHERE benchmark = 'Arena text (coding)'")
         surviving = models if keep is None else keep
         for index in range(models):
             model = f"probe-{index:02d}"
@@ -648,8 +651,8 @@ def _wide(path: Path, *, models: int = 12, keep: int | None = None) -> Path:
             if index < surviving:
                 conn.execute(
                     "INSERT INTO scores (model_id, raw_name, source, benchmark, metric, score,"
-                    " harness, source_url, observed_at) VALUES (?, ?, 'swebench',"
-                    " 'SWE-bench Verified', '% resolved', ?, 'none', 'fixture://x', 't')",
+                    " harness, source_url, observed_at) VALUES (?, ?, 'arena_text_coding',"
+                    " 'Arena text (coding)', 'elo', ?, 'none', 'fixture://x', 't')",
                     (model, f"Probe {index:02d}", 70.0 + index),
                 )
         conn.commit()
@@ -664,11 +667,11 @@ def _sized(path: Path, *, drop_models: int = 0, blind: bool = False) -> Path:
     conn = sqlite3.connect(path)
     try:
         if blind:
-            conn.execute("DELETE FROM scores WHERE benchmark = 'SWE-bench Verified'")
+            conn.execute("DELETE FROM scores WHERE benchmark = 'Arena text (coding)'")
         elif drop_models:
             conn.execute(
-                "DELETE FROM scores WHERE benchmark = 'SWE-bench Verified' AND model_id IN "
-                "(SELECT model_id FROM scores WHERE benchmark = 'SWE-bench Verified' "
+                "DELETE FROM scores WHERE benchmark = 'Arena text (coding)' AND model_id IN "
+                "(SELECT model_id FROM scores WHERE benchmark = 'Arena text (coding)' "
                 "ORDER BY score ASC LIMIT ?)",
                 (drop_models,),
             )
@@ -756,7 +759,7 @@ def test_a_candidate_losing_a_little_is_published(tmp_path: Path) -> None:
         _sized(Path(argv[argv.index("--db") + 1]), drop_models=0)
         conn = sqlite3.connect(Path(argv[argv.index("--db") + 1]))
         try:  # a change that is not a loss: one score moves
-            conn.execute("UPDATE scores SET score = 71.5 WHERE score = 71.0")
+            conn.execute("UPDATE scores SET score = ? WHERE score = ?", (elo(71.5), elo(71.0)))
             conn.commit()
         finally:
             conn.close()
@@ -1320,7 +1323,7 @@ def test_a_baseline_replaced_mid_cycle_is_not_published_over(tmp_path: Path) -> 
         kept = conn.execute("SELECT max(score) FROM scores").fetchone()[0]
     finally:
         conn.close()
-    assert kept == pytest.approx(95.0), "the other writer's artifact was lost"
+    assert kept == pytest.approx(elo(95.0)), "the other writer's artifact was lost"
 
 
 def test_consecutive_refusals_are_counted_and_reset(tmp_path: Path) -> None:
@@ -1431,13 +1434,13 @@ def test_a_reader_open_before_the_swap_finishes_on_consistent_data(tmp_path: Pat
     live = _artifact(tmp_path / "advisor.db", top_score=74.5)
     reader = sqlite3.connect(f"file:{live}?mode=ro", uri=True)
     try:
-        assert reader.execute("SELECT max(score) FROM scores").fetchone()[0] == pytest.approx(74.5)
+        assert reader.execute("SELECT max(score) FROM scores").fetchone()[0] == pytest.approx(elo(74.5))
 
         replacement = _artifact(tmp_path / "next.db", top_score=91.5)
         replacement.replace(live)
 
         still = reader.execute("SELECT max(score) FROM scores").fetchone()[0]
-        assert still == pytest.approx(74.5), (
+        assert still == pytest.approx(elo(74.5)), (
             "a reader open across the swap saw the new artifact mid-flight; a request could read "
             "half of one artifact and half of another"
         )
@@ -1446,7 +1449,7 @@ def test_a_reader_open_before_the_swap_finishes_on_consistent_data(tmp_path: Pat
 
     after = sqlite3.connect(f"file:{live}?mode=ro", uri=True)
     try:
-        assert after.execute("SELECT max(score) FROM scores").fetchone()[0] == pytest.approx(91.5)
+        assert after.execute("SELECT max(score) FROM scores").fetchone()[0] == pytest.approx(elo(91.5))
     finally:
         after.close()
 
@@ -1517,8 +1520,8 @@ def _injected(path: Path, *, models: int, fabricated: int, price: float = 6.0) -
             )
             conn.execute(
                 "INSERT INTO scores (model_id, raw_name, source, benchmark, metric, score,"
-                " harness, source_url, observed_at) VALUES (?, ?, 'swebench',"
-                " 'SWE-bench Verified', '% resolved', 99.0, 'none', 'fixture://x', 't')",
+                " harness, source_url, observed_at) VALUES (?, ?, 'arena_text_coding',"
+                " 'Arena text (coding)', 'elo', 99.0, 'none', 'fixture://x', 't')",
                 (model, f"Ghost {index:02d}"),
             )
         conn.commit()

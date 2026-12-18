@@ -18,6 +18,7 @@ import pytest
 from app.adapter.nightly import built_by_another
 from app.workflows.refresh import EXIT_PUBLISHED, EXIT_REFUSED, EXIT_UNCHANGED, refresh, status_path
 
+from .coding_board import elo
 from .test_deploy_hosted import _deploy, _git, _scratch
 from .test_refresh import _artifact, _builder
 
@@ -167,7 +168,7 @@ def test_a_republish_never_overwrites_an_artifact_replaced_mid_cycle(
     assert code != EXIT_PUBLISHED, f"a concurrent publish was overwritten: {outcome.reason}"
     with sqlite3.connect(f"file:{target}?mode=ro", uri=True) as conn:
         kept = conn.execute("SELECT max(score) FROM scores").fetchone()[0]
-    assert kept == pytest.approx(95.0), "the other writer's artifact was lost"
+    assert kept == pytest.approx(elo(95.0)), "the other writer's artifact was lost"  # D-262: Arena's scale
 
 
 def test_a_republish_past_a_serving_bound_stays_unchanged_and_names_the_bound(

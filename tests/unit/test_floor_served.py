@@ -19,7 +19,14 @@ from app.workflows.categories import CATEGORIES
 from app.workflows.floors import derived_floor
 from app.workflows.recommend import recommend
 
+from .coding_board import pin_coding_to_swe_bench
 from .test_api_v1 import _seeded_db
+
+
+@pytest.fixture(autouse=True)
+def _coding_on_swe_bench(monkeypatch: pytest.MonkeyPatch) -> None:
+    """D-262 (#653): this file tests the served floor and the board guards (D-159, D-164) through a real build whose `coding` reads SWE-bench Verified, its board before D-262."""
+    pin_coding_to_swe_bench(monkeypatch)
 
 
 @pytest.fixture

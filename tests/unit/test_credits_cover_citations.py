@@ -19,7 +19,14 @@ from app.workflows import standings
 from app.workflows.categories import CATEGORIES
 from app.workflows.recommend import BUDGETS
 
+from .coding_board import pin_coding_to_swe_bench
 from .test_api_v1 import _seeded_db
+
+
+@pytest.fixture(autouse=True)
+def _coding_on_swe_bench(monkeypatch: pytest.MonkeyPatch) -> None:
+    """D-262 (#653): this file tests the credits for every citation on SWE-bench Verified, `coding`'s board before D-262."""
+    pin_coding_to_swe_bench(monkeypatch)
 
 
 def _with_aider(path: Path) -> None:

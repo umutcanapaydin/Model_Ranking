@@ -1,0 +1,69 @@
+{
+  "issue": "#653",
+  "decision": "D-262",
+  "source": "arena_text_coding",
+  "benchmark": "Arena text (coding)",
+  "board_publish_date": "2026-11-22",
+  "artifact": "hosted-public of nightly-hosted run 67 (release-0841d9c)",
+  "intervals_from": "lmarena-ai/leaderboard-dataset text/latest-00000-of-00001.parquet, category 'coding', rating_lower/rating_upper (read 2026-12-15)",
+  "method": "web-dev's (M21-W1): close_call = median rating gap between ranked models (each at its best-rated board name) whose published 95% intervals overlap; value_window = 4 x close_call; the floor is derived from the served board (D-159)",
+  "board_rows": 422,
+  "ranked_population": 234,
+  "overlapping_pairs": 3268,
+  "rating_max": 1563.4,
+  "rating_min": 1001.9,
+  "floor_shipped": 1433.2,
+  "close_call": 9.6,
+  "value_window": 38.3,
+  "models_within_window": 8,
+  "top_ranked": [
+    {
+      "model": "Gemini 4 Carbon",
+      "elo": 1563.4
+    },
+    {
+      "model": "Gemini 4 Neon",
+      "elo": 1555.0
+    },
+    {
+      "model": "Claude Opus 5.5",
+      "elo": 1542.8
+    },
+    {
+      "model": "Gemini 4 Argon",
+      "elo": 1540.2
+    },
+    {
+      "model": "MiMo V2.6 Pro",
+      "elo": 1534.6
+    },
+    {
+      "model": "Claude Opus 4.6",
+      "elo": 1534.0
+    },
+    {
+      "model": "Claude Opus 5",
+      "elo": 1532.0
+    },
+    {
+      "model": "Claude Fable 5.1",
+      "elo": 1528.1
+    },
+    {
+      "model": "Muse Wonder",
+      "elo": 1522.5
+    },
+    {
+      "model": "Claude Opus 4.7",
+      "elo": 1519.0
+    },
+    {
+      "model": "Claude Fable 5",
+      "elo": 1518.6
+    },
+    {
+      "model": "Gemini 4 Hydrogen",
+      "elo": 1512.4
+    }
+  ]
+}

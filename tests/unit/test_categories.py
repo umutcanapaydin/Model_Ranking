@@ -30,6 +30,8 @@ from app.workflows.rank import (
 from app.workflows.registry import reconcile
 from app.workflows.schema import connect
 
+from .coding_board import SWE_BENCH_CODING
+
 PRICING = json.dumps(
     {
         "gpt-5-chat": {
@@ -158,7 +160,8 @@ def test_no_cross_scale_averaging_structural() -> None:
     ranking = category_ranking(conn, CATEGORIES["assistant"])
     claude = next(r for r in ranking if r.model == "Claude Opus 4.5")
     assert claude.score == 1415.2  # raw Elo, not blended with 79.2
-    coding = coding_ranking(conn)
+    # D-262 (#653): `coding` ranks on Arena now; the % board this test pairs with Elo is SWE-bench's, read as it was.
+    coding = category_ranking(conn, SWE_BENCH_CODING)
     assert coding[0].score == 79.2  # raw %, not blended with Elo
 
 
@@ -464,7 +467,7 @@ def test_every_surface_names_the_source_its_board_arrives_on() -> None:
         "vision": "arena_vision",
         "search": "arena_search",
         "search_factuality": "arena_search_factuality",
-        "coding": "swebench",
+        "coding": "arena_text_coding",  # D-262 (#653): Arena's coding slice, reported per board by the build
         "agentic-coding": "datacurve_deepswe",  # D-216 (#265): Datacurve's own dataset, CC BY 4.0
         "everyday": "epoch_eci",
         "expert": "epoch_gpqa",
