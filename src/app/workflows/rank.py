@@ -60,8 +60,9 @@ AIDER_ATTRIBUTION = "Coding scores: Aider polyglot leaderboard, https://github.c
 #: D-194 (#265): ARC Prize's own runs on the public evaluation set, scored from its MIT dataset.
 ARC_ATTRIBUTION = ("ARC-AGI-2 scores: ARC Prize's public evaluation runs, "
                    "https://huggingface.co/datasets/arcprize/arc_agi_v2_public_eval (MIT)")
-#: D-194 (#265): TB 4.0's leaderboard, read from its repository in place of Epoch's copy of TB 2.0.
-TERMINALBENCH_ATTRIBUTION = ("Terminal-Bench 4.0 scores: Terminal-Bench leaderboard submissions, "
+#: D-194 (#265): TB 4.0's leaderboard, read from its repository in place of Epoch's copy of TB 2.0; its 4.1.0
+#: runs only since D-263 (#654).
+TERMINALBENCH_ATTRIBUTION = ("Terminal-Bench 4.1 scores: Terminal-Bench leaderboard submissions, "
                              "https://github.com/harbor-framework/terminal-bench (Apache-2.0)")
 #: D-216 (#265): Datacurve's own DeepSWE leaderboard, in place of Epoch's copy. It publishes no licence; its public
 #: numbers are used with this attribution (D-215).
@@ -119,7 +120,7 @@ SOURCE_ATTRIBUTION: dict[str, str] = {
     **{board.source_name: ARENA_ATTRIBUTION for board in ARENA_SLICES},
     "swebench": SWEBENCH_ATTRIBUTION,
     "aider": AIDER_ATTRIBUTION,
-    "terminalbench_4": TERMINALBENCH_ATTRIBUTION,
+    "terminalbench_4_1": TERMINALBENCH_ATTRIBUTION,
     "arc_agi_2": ARC_ATTRIBUTION,
     "datacurve_deepswe": DATACURVE_ATTRIBUTION,
     "osworld_verified": OSWORLD_ATTRIBUTION,

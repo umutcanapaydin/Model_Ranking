@@ -25,12 +25,12 @@ from dataclasses import dataclass
 FAMILIES: dict[str, tuple[str, ...]] = {
     # D-261 (#649), D-262 (#653): Arena's coding and WebDev boards, the engine's own answer ranking on the first.
     "coding": ("arena_text_coding", "arena_webdev"),
-    "agentic-coding": ("datacurve_deepswe", "terminalbench_4", "arena_agent"),
+    "agentic-coding": ("datacurve_deepswe", "terminalbench_4_1", "arena_agent"),  # D-263 (#654): TB 4.1.0
     "assistant": ("arena",),
     "everyday": ("epoch_eci", "arena", "epoch_mmlu", "livebench", "simplebench"),  # #379 (D-219 clause 3)
     "expert": ("epoch_gpqa", "arena_text_expert", "epoch_mmlu"),
     "mathematics": ("epoch_aime", "epoch_frontiermath", "epoch_frontiermath_t4", "arena_text_math"),
-    "computer-use": ("terminalbench_4", "osworld_verified", "arena_agent"),  # #379 (D-219 clause 3)
+    "computer-use": ("terminalbench_4_1", "osworld_verified", "arena_agent"),  # #379 (D-219 clause 3); D-263
     "abstract": ("arc_agi_2", "epoch_chess", "epoch_mystery"),
     "web-dev": ("arena_webdev", "arena_text_coding"),
     "document": ("arena_document", "arena_text_longer_query"),

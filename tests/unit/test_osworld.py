@@ -325,8 +325,8 @@ def test_computer_use_adds_osworld_verified_after_its_primary() -> None:
     """covers REQ-SRC-013 (D-219 clause 3): OSWorld-Verified stands in `computer-use`; the primary stays."""
     from app.workflows import categories, families
 
-    assert families.FAMILIES["computer-use"] == ("terminalbench_4", "osworld_verified", "arena_agent")
-    assert categories.CATEGORIES["computer-use"].primary_source == "terminalbench_4"
+    assert families.FAMILIES["computer-use"] == ("terminalbench_4_1", "osworld_verified", "arena_agent")
+    assert categories.CATEGORIES["computer-use"].primary_source == "terminalbench_4_1"
 
 
 def test_osworld_is_credited_under_the_sites_cc_by_sa_licence_with_its_link() -> None:

@@ -37,7 +37,7 @@ def test_agentic_coding_ranks_on_datacurve_and_epochs_copy_is_not_built() -> Non
     spec = categories.CATEGORIES["agentic-coding"]
     assert (spec.primary_source, spec.primary_benchmark, spec.metric, spec.ranking_effort) == (
         "datacurve_deepswe", "DeepSWE", "% resolved", "high")
-    assert families.FAMILIES["agentic-coding"] == ("datacurve_deepswe", "terminalbench_4", "arena_agent")
+    assert families.FAMILIES["agentic-coding"] == ("datacurve_deepswe", "terminalbench_4_1", "arena_agent")
     assert "datacurve_deepswe" in {s.name for s in sources.REMOTE_SOURCES}
     assert "epoch_deepswe_external" not in {b.name for b in sources.LOCAL_BUNDLES}
     assert all("epoch_deepswe_external" not in family for family in families.FAMILIES.values())

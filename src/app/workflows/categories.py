@@ -211,18 +211,22 @@ CATEGORIES: dict[str, CategorySpec] = {
     "computer-use": CategorySpec(
         id="computer-use",
         title="Operating a computer",
-        primary_benchmark="Terminal-Bench 4.0",
+        primary_benchmark="Terminal-Bench 4.1",
         metric="% resolved",
         score_unit="points",
         secondary_benchmark=None,
-        primary_source="terminalbench_4",
-        # D-194 clause 4 (#265): measured on TB 4.0 by `scripts/calibrate_surface.py`
+        # D-263 (#654): Terminal-Bench's 4.1.0 runs only, a board of their own; the board that ranked 4.0.0 and
+        # unversioned runs beside them is removed. Measured on it by D-194 clause 4's rule
+        # (`docs/research/issue-654-computer-use-calibration.json`): twice the median of the 38 files' standard
+        # error (1.577) is 3.2; the window is 10.0, seven candidates.
+        primary_source="terminalbench_4_1",
+        # D-194 clause 4 (#265): first measured on TB 4.0 by `scripts/calibrate_surface.py`
         # (`docs/research/d194-computer-use-calibration.json`). 21 models, all priced; the tie margin is
         # twice the board's median standard error, and the window ends in the 6.1-point gap below the
         # fourth model, so it never splits two models the board cannot tell apart. TB 2.0's 5.0 / 0.8
         # were measured on another scale (D-105).
         value_window=10.0,
-        close_call=3.3,
+        close_call=3.2,
     ),
     "abstract": CategorySpec(
         id="abstract",

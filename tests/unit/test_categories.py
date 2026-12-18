@@ -472,7 +472,7 @@ def test_every_surface_names_the_source_its_board_arrives_on() -> None:
         "everyday": "epoch_eci",
         "expert": "epoch_gpqa",
         "mathematics": "epoch_aime",
-        "computer-use": "terminalbench_4",  # D-194 (#265): TB 4.0's leaderboard, Apache-2.0
+        "computer-use": "terminalbench_4_1",  # D-194 (#265), D-263 (#654): TB 4.1.0's leaderboard, Apache-2.0
         "abstract": "arc_agi_2",  # D-194 (#265): ARC Prize's MIT public-evaluation runs
         "web-dev": "arena_webdev",  # #185 (M21-W1): LMArena's own board, under CC-BY-4.0
         # #378 (D-218 clause 1): LMArena's image and video boards, the same dataset and grant

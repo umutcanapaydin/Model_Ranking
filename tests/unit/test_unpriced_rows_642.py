@@ -26,7 +26,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
 def test_the_new_models_row_stands_on_its_priced_board(client: TestClient) -> None:
     """covers #642 (e): the fabricated model reaches `/v1/boards`, the payload the app reads."""
     body = client.get("/v1/boards").json()
-    board = next(b for b in body["boards"] if b["id"] == "terminalbench_4")
+    board = next(b for b in body["boards"] if b["id"] == "terminalbench_4_1")
     assert _id(NEW) in [s["model"] for s in board["standings"]], board["standings"]
 
 

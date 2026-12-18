@@ -68,8 +68,8 @@ def _night(tmp_path: Path, name: str, live: Path | None, *, with_new: bool) -> P
     if with_new:
         files[f"{TODAY.isoformat()}-acme-zeta-9-nova-claude-code.json"] = _submission(
             NEW, "claude-code", None, "none", 41.2, TODAY.isoformat(), 100.0)
-    board = next(s for s in sources.REMOTE_SOURCES if s.name == "terminalbench_4")
-    board = dataclasses.replace(board, client=lambda: FakeRawSource("terminalbench_4", _raw(files), url=LISTING),
+    board = next(s for s in sources.REMOTE_SOURCES if s.name == "terminalbench_4_1")
+    board = dataclasses.replace(board, client=lambda: FakeRawSource("terminalbench_4_1", _raw(files), url=LISTING),
                                 minimum_rows=1)
     path = tmp_path / name
     conn = connect(str(path))

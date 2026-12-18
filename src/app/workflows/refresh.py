@@ -235,10 +235,11 @@ MAX_MEDIAN_PRICE_MOVE = 0.25
 #: A named entry with its reason (AGENTS.md 3.5); `submission_surfaces` fails closed on one no surface ranks on.
 #: Their arrivals are computed (`arrivals`) and set aside as D-251's listed additions are.
 SUBMISSION_BOARDS: dict[str, str] = {
-    "terminalbench_4": (
-        "Terminal-Bench 4.0's leaderboard is the submission files in its publisher's repository "
+    "terminalbench_4_1": (
+        "Terminal-Bench's leaderboard is the submission files in its publisher's repository "
         "(harbor-framework/terminal-bench, leaderboard/submissions), merged in batches: 21 rows on 2026-09-29, "
-        "32 on 2026-11-11, 46 on 2026-11-15, with every served row kept (#605, #613)"
+        "32 on 2026-11-11, 46 on 2026-11-15, with every served row kept (#605, #613); its 4.1.0 files since "
+        "D-263 (#654), 38 on 2026-12-18"
     ),
 }
 
