@@ -78,3 +78,13 @@ def test_a_job_time_in_another_zone_is_dated_by_its_utc_day() -> None:
 
     rows, _ = parse_datacurve(_board("2026-08-31T23:30:00-02:00"))
     assert rows and {row.run_date for row in rows} == {"2026-09-01"}
+
+
+@pytest.mark.parametrize("finished", ["0001-01-01T00:00:00+23:59", "9999-12-31T23:59:59-23:59"])
+def test_a_job_time_that_overflows_in_utc_leaves_the_board_undated(finished: str) -> None:
+    """The re-verify's M41: an instant whose UTC day falls outside the calendar must not raise out of the parser
+    (an `OverflowError` is no `SourceError`, and it would end the whole night's build); the rows stay undated."""
+    from app.clients.datacurve import parse_datacurve
+
+    rows, _ = parse_datacurve(_board(finished))
+    assert rows and all(row.run_date is None for row in rows)
