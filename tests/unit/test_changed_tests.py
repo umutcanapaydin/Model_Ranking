@@ -118,3 +118,15 @@ def test_without_a_register_of_cited_tests_everything_runs(tree: Path) -> None:
     (tree / "docs" / "security-invariants.md").unlink()
     assert _run(tree, "src/app/pkg/c.py") == ("ALL", 0)
 
+
+
+def test_an_empty_index_and_an_unparseable_file_run_everything(tree: Path) -> None:
+    """D-264 clause 2, fail closed: nothing staged, or a staged or referenced file the script cannot parse, is `ALL`
+    (a silent empty selection would run no test at the commit)."""
+    listed = tree / "paths"
+    listed.write_bytes(b"")
+    done = subprocess.run([sys.executable, "-B", str(SCRIPT), "--root", str(tree), "--paths-file", str(listed)],
+                          capture_output=True, text=True, check=False)
+    assert (done.stdout.strip(), done.returncode) == ("ALL", 0)
+    (tree / "src" / "app" / "b.py").write_text("def broken(:\n", encoding="utf-8")
+    assert _run(tree, "src/app/a.py") == ("ALL", 0)
