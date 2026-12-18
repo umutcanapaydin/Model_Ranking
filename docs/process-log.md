@@ -2145,3 +2145,11 @@ taken out, and its failures as the ones to avoid; a search of the decisions woul
 - Release deltas on 6fdc45a..head: Tester MINOR (M41, an empty index or an unparseable file must run everything, closed by a test); Security PASS (M38, the selector's and the gate's code-directory lists compared by a test).
 - The Tester's seat could not commit: `core.hooksPath` is an absolute path to the main checkout, so every worktree ran the main checkout's commit-msg, which predated `check-commit`; the speed branch moved into the main checkout to fix it.
 - Lesson: a hook path that names one checkout gives every worktree that checkout's hooks; a branch that changes a hook is tested only once that checkout is on it.
+
+## 2026-12-18 · integration/agentic-1218 — agentic-coding ranks on fresh boards; DeepSWE is dated (D-265, #651, #662)
+- The owner held #659 (D-263) back: on its own it took Opus 5.5, Sonnet 5.5 and Fable 5.1 out of agentic-coding's top 10, and the engine's cards showed Gemini 3.8 Flash three times from DeepSWE, undated and 108 days old.
+- D-265: DeepSWE's rows carry the day of the leaderboard's newest job, so D-260 serves agentic-coding without it; the engine ranks on Arena's agent board with thresholds by D-262's rule; IPS is stored ×100 so build 9's "%.1f" prints 34.5, not 0.3; a carried board still in fractions is not carried.
+- Dry run on release-f563968: the same ten models as live; cards Fable 5.2 / Fable 5.2 / MiniMax-M4, dated 2026-12-17. Build 9 on the simulator matched it; its first run read a day-old standings cache from an earlier session, so the app was reinstalled first.
+- #662 and R50 (the owner: a variant word stops the join like a size). The Security delta found the split read only `-`, `_` and blanks (M39), a job time that was no instant or in the future (M40), then an overflow that would end the night (M41); each fixed red-first and re-verified by the same seat.
+- 26 tests assumed agentic-coding was DeepSWE at `high`; the effort-machinery tests are pinned to the old spec through one helper, and no invariant test's assertion moved (the shared seed gained an agent board).
+- Lesson: a date read from an upstream string needs the whole instant validated, its zone applied and its overflow caught; a regex on the date prefix accepts what the calendar refuses.
