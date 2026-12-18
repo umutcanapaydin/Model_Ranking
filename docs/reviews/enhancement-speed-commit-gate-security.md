@@ -20,18 +20,20 @@ scripts live in the session scratchpad, outside the worktree. Nothing was pushed
 **Date:** 2026-12-18
 **Release range:** `d24e744..8bfd710` (the ADR D-264, its watch list row, `scripts/changed_tests.py`,
 `tests/unit/test_changed_tests.py`, the `check-edit` and `check-commit` targets), and the owner bundle patch below
-**Reviewed head:** 7508e08d660927b63d7f4f20e97e82f3f156da30
-**Reviewed patch:** 040cc7f4f0ff186c6ecb4571fc46a6e4f7966eb252396e61073734ffb9f6ead8 (round 2, `seat-sec-660-bundle-r2.patch`;
-round 1 read `8f70a3e466242d2793681435e6e992b5665a053f1e62d9f7b4e01c6b87212654`; each sha matched before I read it)
+**Reviewed head:** cf53b287f56e46f6ccc31b661f1850a504a985b6
+**Reviewed patch:** d8dc70c35836ef63821d6b67341ac482dd158b7b13e72193ff578cd0498c00c0 (round 3, `seat-sec-660-bundle-r3.patch`;
+round 2 read `040cc7f4f0ff186c6ecb4571fc46a6e4f7966eb252396e61073734ffb9f6ead8`, round 1 `8f70a3e466242d2793681435e6e992b5665a053f1e62d9f7b4e01c6b87212654`;
+each sha matched before I read it)
 **Risk tier:** MEDIUM. The brief declares no HIGH paths (`docs/project-brief.md:110`). The change relaxes two controls
 (the post-edit hook and the commit gate) and edits `.githooks/` and `.claude/settings.json` through an owner bundle. It
 touches no auth, PII, payment or migration path, so §11's senior-review trigger does not fire.
 
 ## Verdict
-MINOR
+PASS
 
-Round 2 (below) re-verified B1 and M1-M4 as closed, ruled on the narrowed M3 and on R1, and found three new MINOR
-items (M5-M7). Round 1's text follows unchanged, under its own verdict of BLOCKING.
+Round 3 (at the end) closes M5, M6 and M7, the last open findings. Rounds 2 and 3 are appended below. Round 1's
+text follows here unchanged, under its own verdict of BLOCKING, and round 2's under MINOR. R1 and R3 stay as accepted
+risks.
 
 One BLOCKING finding, B1. The patch is four files, but the gate's name list is in six places. If the patch is applied
 as it is, `make gate` and CI go red: 5 pytest failures and 1 conformance failure. Every push then waits on a fix or on a
@@ -284,3 +286,70 @@ leaving R1 as it is. M5 to M7 are new, and each is caught at the push.
 - **R3** `Makefile:245`: `CHECK_COMMIT_PATHS_FILE` is read from the environment. A stale value in a shell where
   someone runs `make check-commit` by hand selects that file's paths. The hooks always set it, and they remove it
   on exit.
+
+## Round 3 — 2026-12-18, the branch at `cf53b28` and the rebuilt bundle `d8dc70c3…`
+
+**Verdict:** PASS (the `## Verdict` line above). M5, M6 and M7 are closed. R3 is accepted as a risk. Nothing is open
+except the accepted risks R1 and R3, and the observation R4.
+
+**Seat and method.**
+- I merged `cf53b28` into the seat (`6077f18`).
+- I checked the r3 patch's sha256 before I read it. It has nine `diff --git` headers and no binary hunk. Seven files'
+  hunks are byte-identical to round 2's. Only `.githooks/commit-msg` and `tests/unit/test_commit_gate.py` differ.
+- I applied it in the seat and ran:
+  - the full offline suite under `scripts/offline.sb`: `5973 passed, 36 skipped`, 0 failed. That includes the new
+    hook-level test, which the author could not run;
+  - `conformance/run-all.py`: `conformance PASS: 51 test(s) … 0 failing`;
+  - `ruff check src tests scripts`: `All checks passed!`.
+
+  Then I reverted it. `git apply` warns of one blank line added at the end of `tests/unit/test_commit_gate.py`, which
+  is cosmetic. Round 2's hook and selection probes ran again on a scratch tree of `cf53b28` with the patch applied.
+
+### Round 2's findings, re-verified
+- **M5 closed.** `scripts/changed_tests.py` now gives `ALL` in three cases:
+  - a staged register (`:122-123`);
+  - a missing register (`:176-177`);
+  - a register that cites no existing test (`:180-181`).
+
+  Probe: `board_measurement.py` on a tree without the register, and on one whose register cites nothing, gives `ALL`
+  ("… is missing", "… cites no test that exists"). Before, both selected 2 files. The real register still adds its 59
+  cited files (61 selected, `test_readonly_uri.py` among them).
+  Test: `tests/unit/test_changed_tests.py::test_without_a_register_of_cited_tests_everything_runs`, which passes.
+- **M6 closed.** The patched `.githooks/commit-msg` has one paths-file block and one EXIT trap.
+  Probe: across a `commit -a`, a `commit -o` and an amend, the probe left 0 temp files of path names in the system
+  temp directory. In round 2 it left 3. The probe saw the same paths as round 2: `[a.py b.py]`, `[b.py]`, and on the
+  amend `[a.py]`, then post-rewrite's `[a.py b.py]`.
+- **M7 closed.** `tests/unit/test_commit_gate.py::test_check_commit_is_handed_the_paths_git_commits[-a|-o]` runs the
+  real hook. Its stub `make` records `CHECK_COMMIT_PATHS_FILE` and the file's contents.
+  - It asserts what git commits: `-a` gives `src/a.py src/b.py`, and `-o` gives `src/b.py`.
+  - A regression to the default index would hand it `[]`, so the test fails on round 1's M1.
+  - It passed in the full run with the patch applied.
+
+### Rulings
+- **R3: accepted as a risk.**
+  - Both hooks set `CHECK_COMMIT_PATHS_FILE` themselves before every `check-commit` they run, so a value inherited
+    from the shell never reaches a hook's check.
+  - Only a `make check-commit` run by hand in a shell that exports a stale value selects from that file. That is an
+    operator's own run, and the pre-push `make gate` does not read the variable.
+- **R1:** unchanged, accepted (round 2).
+
+### Risks queued (round 3)
+- **R4** `tests/unit/test_commit_gate.py::test_check_commit_is_handed_the_paths_git_commits` checks only that the
+  file it was handed is gone. A future duplicated block like round 2's M6 leaks the *first* file, whose path is never
+  exported, so this test would not see that leak. The single block is the real fix, held by inspection and the round 3
+  probe.
+
+### Acceptance criteria evidence (round 3)
+D-264's clauses (`docs/decisions.md:7526`):
+- Clause 1 (`check-edit` after an edit): `Makefile:240-242`, and the bundle's PostToolUse line. Proof:
+  `conformance/test-hook-claims.py` (`POST_GREEN`/`POST_FAILED`, exit-2 and no-`make` cases), green with the patch
+  applied.
+- Clause 2 (`check-commit` on a code commit):
+  - `Makefile:244-249`, `scripts/changed_tests.py:116-182`, and the bundle's `scripts/commit_gate.py:79`,
+    `.githooks/commit-msg` (the paths-file block) and `.githooks/post-rewrite` (the `check-commit` case and its rerun
+    over the commit's paths);
+  - tests: `tests/unit/test_changed_tests.py:52`, `:58`, `:65`, `:70`, `:75`, `:102`, and
+    `test_without_a_register_of_cited_tests_everything_runs`;
+  - bundle tests: `tests/unit/test_commit_gate.py` (the rows and
+    `test_check_commit_is_handed_the_paths_git_commits`) and `tests/unit/test_post_rewrite_hook.py`.
+- Clause 3 (unchanged push and CI): `Makefile:338` and `.githooks/pre-push` are untouched by the range and the bundle.
