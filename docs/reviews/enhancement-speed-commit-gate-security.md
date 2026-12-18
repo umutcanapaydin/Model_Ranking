@@ -20,15 +20,18 @@ scripts live in the session scratchpad, outside the worktree. Nothing was pushed
 **Date:** 2026-12-18
 **Release range:** `d24e744..8bfd710` (the ADR D-264, its watch list row, `scripts/changed_tests.py`,
 `tests/unit/test_changed_tests.py`, the `check-edit` and `check-commit` targets), and the owner bundle patch below
-**Reviewed head:** 8bfd7100db692194e28613961e9b9b2c819d122f
-**Reviewed patch:** 8f70a3e466242d2793681435e6e992b5665a053f1e62d9f7b4e01c6b87212654 (`shasum -a 256` of
-`seat-sec-660-bundle.patch` matched before I read it)
+**Reviewed head:** 7508e08d660927b63d7f4f20e97e82f3f156da30
+**Reviewed patch:** 040cc7f4f0ff186c6ecb4571fc46a6e4f7966eb252396e61073734ffb9f6ead8 (round 2, `seat-sec-660-bundle-r2.patch`;
+round 1 read `8f70a3e466242d2793681435e6e992b5665a053f1e62d9f7b4e01c6b87212654`; each sha matched before I read it)
 **Risk tier:** MEDIUM. The brief declares no HIGH paths (`docs/project-brief.md:110`). The change relaxes two controls
 (the post-edit hook and the commit gate) and edits `.githooks/` and `.claude/settings.json` through an owner bundle. It
 touches no auth, PII, payment or migration path, so §11's senior-review trigger does not fire.
 
 ## Verdict
-BLOCKING
+MINOR
+
+Round 2 (below) re-verified B1 and M1-M4 as closed, ruled on the narrowed M3 and on R1, and found three new MINOR
+items (M5-M7). Round 1's text follows unchanged, under its own verdict of BLOCKING.
 
 One BLOCKING finding, B1. The patch is four files, but the gate's name list is in six places. If the patch is applied
 as it is, `make gate` and CI go red: 5 pytest failures and 1 conformance failure. Every push then waits on a fix or on a
@@ -191,3 +194,93 @@ D-264's clauses are the criteria (`docs/decisions.md:7526`).
 - **R2** When post-rewrite learns `check-commit` (B1), `needed == ran == check-commit` must not be read as "covered"
   without saying why. Under the import graph, the amend's own paths do reach every test the amend can break. But an
   `--amend -a` hits M1 again.
+
+## Round 2 — 2026-12-18, the fixed branch at `7508e08` and the rebuilt bundle `040cc7f4…`
+
+**Verdict:** MINOR (the `## Verdict` line above). B1 and M1 to M4 are closed. Narrowing M3 is accepted, and so is
+leaving R1 as it is. M5 to M7 are new, and each is caught at the push.
+
+**Seat and method.**
+- I merged `7508e08` into the seat (`9baba10`, a merge over my record `444cc9b`).
+- I checked the r2 patch's sha256 before I read it. It has nine `diff --git` headers and no binary hunk. Its
+  `.claude/settings.json`, `scripts/commit_gate.py` and `tests/unit/test_commit_gate.py` hunks are byte-identical to
+  round 1's.
+- I applied it in the seat and ran the full offline suite under `scripts/offline.sb`: `5970 passed, 36 skipped`, 0
+  failed. `conformance/run-all.py` gave `conformance PASS: 51 test(s) … 0 failing`. Then I reverted it with
+  `git apply -R`.
+- I probed the patched hooks in a throwaway repository, with a fake `make` that prints `CHECK_COMMIT_PATHS_FILE`. I
+  also probed `scripts/changed_tests.py` against the 7508e08 tree.
+
+### Round 1's findings, re-verified
+- **B1 closed.**
+  - The bundle now carries `.githooks/post-rewrite` (`check-commit` is in its case list) and the three tests.
+    `conformance/test-hook-claims.py` keeps its exit-2 and no-`make` cases and changes only the target name.
+  - `AGENTS.md:120` now says what the post-edit hook runs.
+  - Both suites are green with the patch applied (above).
+- **M1 closed.** The patched commit-msg reads `git diff --cached -z` into a file before it clears `GIT_INDEX_FILE`.
+  Probe results, from the fake `make`:
+  - `git commit -a`, with `a.py` staged and `b.py` modified: `paths=[src/app/a.py src/app/b.py]`;
+  - `git commit -o b.py`, with `a.py` staged: `paths=[src/app/b.py]`.
+
+  Round 1 had seen `[a.py]` and the default index. An empty paths file gives `ALL` (nothing staged). A missing one
+  makes the script exit 2, and the recipe reads that as `ALL`.
+- **M2 closed.** `invariant_tests` (`scripts/changed_tests.py:167`) adds the 59 test files the register cites to every
+  selection. The round 1 probe module, `board_measurement.py`, now selects 61 files, `test_readonly_uri.py` among them.
+  One fail-open gap is left; it is M5.
+- **M3 closed, as narrowed.** `tests/skips.py` now gives `ALL` ("a conftest reaches tests.skips"; `:158-159`).
+  - **Ruling on the narrowing: accepted.** A src module that `tests/conftest.py` imports (`build`, `refresh`,
+    `arena_slices`) still selects the tests that import it. Every module reaches `build`, so the alternative is
+    `ALL` on every commit, which is the old gate.
+  - What the narrowing gives up is a change to the network-guard targets those modules expose. That is bounded:
+    - the selected run is still offline at the OS level (`$(OFFLINE_RUN)`, `scripts/offline.sb`);
+    - the conftest refuses to start without that (`tests/conftest.py:283`);
+    - the 198 tests that import `build` run.
+
+    The docstring (`:26-29`) says this.
+- **M4 closed.** The recipe starts with `set -f` (`Makefile:245`). Under `set -f`, the round 1 probe's
+  `tests/unit/test_[a].py` reaches pytest as itself. A name with a space still splits and pytest refuses it, which is
+  loud.
+- **R2 closed.**
+  - The patched post-rewrite no longer reads `needed == ran == check-commit` as covered. It writes the amended
+    commit's paths against its parent to `CHECK_COMMIT_PATHS_FILE`.
+  - Probe: amending `a.py` onto a commit of `b.py`. commit-msg gave `paths=[src/app/a.py]`, then post-rewrite ran
+    `make check-commit paths=[src/app/a.py src/app/b.py]`.
+- **R1: accepted, kept as a risk.** The working tree's `changed_tests.py` still judges its own commit. That is the
+  same trust as the Makefile and `scripts/check_fast.py` already have. `make gate` at pre-push and CI do not depend on
+  it.
+
+### New findings (MINOR)
+- **M5** `scripts/changed_tests.py:167-173` (`invariant_tests`): an empty register set fails open. When
+  `docs/security-invariants.md` is missing or cites nothing, the set is silently empty.
+  - Probe: on a tree without the register, and on one whose register cites no test, `board_measurement.py` selects
+    2 files, round 1's result.
+  - A commit that changes a src module and also deletes or empties the register runs no invariant test. A staged
+    `.md` outside the code directories is skipped (`:119`), and the register is read from the work tree.
+  - AGENTS.md §3.5 says a derived set that is empty or errors is a failure.
+  - Remedy: raise `Unmapped` (`ALL`) when the register is missing or cites no test file, and treat a staged
+    `docs/security-invariants.md` as `ALL`.
+- **M6** the r2 bundle's `.githooks/commit-msg` hunk (patch lines 54-71; the patched file's `:45-63`): the
+  paths-file block is pasted twice.
+  - The second `paths_file=""` drops the first file before the EXIT trap can remove it. So every code commit leaves
+    one mode-0600 file of staged path names in the system temp directory.
+  - Probe: one file left per `check-commit` commit (`src/app/a.py src/app/b.py`, `src/app/b.py`, `src/app/a.py`).
+    The selection itself is correct, and the paths are not secrets.
+  - Remedy: delete the second copy at the next bundle.
+- **M7** neither the branch's tests nor the bundle's prove the M1 and R2 fixes through the real hooks.
+  - `tests/unit/test_changed_tests.py:102` tests `--paths-file` on the script alone.
+  - No test runs `git commit -a`, `-o` or an amend through `.githooks/commit-msg` or `post-rewrite` and checks the
+    paths `make check-commit` receives. M6 would have shown up in such a test.
+  - Remedy: extend the fake `make` in `tests/unit/test_commit_gate.py` and `tests/unit/test_post_rewrite_hook.py` to
+    log `CHECK_COMMIT_PATHS_FILE`'s contents, and assert on `-a`, `-o` and an amend.
+
+### Gates (round 2)
+- [x] Full offline suite with the r2 patch applied: `5970 passed, 36 skipped` (0 failed)
+- [x] `conformance/run-all.py` with the r2 patch applied: `51 test(s) … 0 failing`
+- [x] Round 1's `make secrets`, `make deps` and `make slopsquat` lines stand. Round 2 adds no import and no
+  dependency (`re` and `argparse` only).
+
+### Risks queued (round 2)
+- **R1** as above, accepted.
+- **R3** `Makefile:245`: `CHECK_COMMIT_PATHS_FILE` is read from the environment. A stale value in a shell where
+  someone runs `make check-commit` by hand selects that file's paths. The hooks always set it, and they remove it
+  on exit.
