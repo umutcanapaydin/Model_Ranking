@@ -107,3 +107,14 @@ def test_the_paths_file_is_read_in_place_of_the_index(tree: Path) -> None:
                           capture_output=True, text=True, check=False)
     assert set(done.stdout.split()) == {"tests/unit/test_via_helper.py", "tests/unit/test_named.py",
                                         "tests/unit/test_cited.py"}
+
+
+def test_without_a_register_of_cited_tests_everything_runs(tree: Path) -> None:
+    """The D-264 review's M5: no register, one citing no test that exists, or a staged one: ALL."""
+    assert _run(tree, "docs/security-invariants.md", "src/app/pkg/c.py") == ("ALL", 0)
+    (tree / "docs" / "security-invariants.md").write_text("| INV-1 | `tests/unit/test_gone.py::test_y` |\n",
+                                                           encoding="utf-8")
+    assert _run(tree, "src/app/pkg/c.py") == ("ALL", 0)
+    (tree / "docs" / "security-invariants.md").unlink()
+    assert _run(tree, "src/app/pkg/c.py") == ("ALL", 0)
+
