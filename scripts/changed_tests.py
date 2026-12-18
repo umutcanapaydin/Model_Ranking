@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The tests a code commit's staged files reach, for `make check-commit` (D-264, #660); `ALL` when it cannot tell.
 
-    python3 scripts/changed_tests.py [--root DIR] [PATH...]      # default: the paths staged in the index
+    python3 scripts/changed_tests.py [--root DIR] [--paths-file FILE] [PATH...]   # default: the index's staged paths
 
 Prints the test files, space-separated, that the staged paths reach; nothing when they reach none (Markdown
 documents only); or `ALL`, and `make check-commit` then runs the whole of `check-fast`. Exit 0, or 2 when it
@@ -12,12 +12,21 @@ refers to another when it imports it (absolute or relative, `import` or `from`),
 as `importlib`, `-m` and `monkeypatch.setattr("app.x.y...")` do), or when it names its file (`src/app/x/y.py`). A
 reference to `app.x.y` refers to its packages `app.x` and `app` too. A staged module reaches every test file
 (`tests/**/test_*.py`) whose references lead to it, through any chain of modules and test helpers; a staged test
-reaches itself.
+reaches itself. The tests `docs/security-invariants.md` cites run on every code commit, whatever it stages: several
+read the source tree as text (a sink, an opener, a route), which no import shows (the D-264 review's M2).
+
+WHICH PATHS. `--paths-file` names a file of NUL-separated paths: `.githooks/commit-msg` writes the index's staged
+paths there before it clears `GIT_INDEX_FILE`, so `git commit -a` and `-o` are read as git commits them (the
+review's M1), and `.githooks/post-rewrite` writes an amended commit's paths against its parent. Without it, the
+index git reports here.
 
 FAILS CLOSED (`ALL`), because a narrower run that misses a test is the defect this control exists to prevent:
 - a staged path outside `src/app/**.py` and `tests/**.py` -- a script, data, a fixture, `ios/`, a gate, a lock, the
   Makefile, a hook -- unless it is a Markdown document outside the code directories, which reaches no test;
-- a conftest (it reaches every test under it);
+- a conftest, or a test helper a conftest reaches (`tests/conftest.py` imports `tests.skips`, which every test runs
+  under; the review's M3). A module under `src/app` the conftest imports (it patches the network guards in
+  `app.workflows.build` and `refresh`) is not: every module reaches the conftest through `build`, so that rule would
+  run everything on every commit; the tests that import the module run, and the push runs the rest;
 - a staged module that is gone (deleted, renamed) or that no test reaches;
 - nothing staged at all, a file it cannot parse, or an empty set of nodes.
 What it cannot see -- a test that reads a data file a module writes, or reaches a module only through a running
@@ -145,12 +154,23 @@ def select(root: Path, paths: list[str]) -> list[str]:
     for start in sorted(staged):
         if start not in known:
             raise Unmapped(f"{start} is not a module under src/app or tests")
-        tests = {name for name in reached_from(start, importers)
-                 if known[name].name.startswith("test_") and known[name].parts[0] == "tests"}
+        reached = reached_from(start, importers)
+        if start.startswith("tests") and any(known[name].name == "conftest.py" for name in reached):
+            raise Unmapped(f"a conftest reaches {start}")
+        tests = {name for name in reached if known[name].name.startswith("test_") and known[name].parts[0] == "tests"}
         if not tests:
             raise Unmapped(f"no test reaches {start}")
         chosen |= tests
-    return sorted(str(known[name]) for name in chosen)
+    return sorted({str(known[name]) for name in chosen} | invariant_tests(root))
+
+
+def invariant_tests(root: Path) -> set[str]:
+    """The test files `docs/security-invariants.md` cites, as far as they exist."""
+    register = root / "docs" / "security-invariants.md"
+    if not register.is_file():
+        return set()
+    cited = re.findall(r"\btests/[A-Za-z0-9_/]+\.py\b", register.read_text(encoding="utf-8", errors="replace"))
+    return {path for path in cited if (root / path).is_file()}
 
 
 def staged_paths() -> list[str]:
@@ -162,10 +182,16 @@ def staged_paths() -> list[str]:
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="changed_tests", description="the tests a commit's staged files reach")
     parser.add_argument("--root", type=Path, default=Path.cwd(), help="the tree to read (default: here)")
+    parser.add_argument("--paths-file", type=Path, help="a file of NUL-separated paths, in place of the index")
     parser.add_argument("paths", nargs="*", help="the staged paths (default: the index)")
     args = parser.parse_args(argv)
     try:
-        chosen = select(args.root, args.paths if args.paths else staged_paths())
+        if args.paths_file is not None:
+            listed = args.paths_file.read_text(encoding="utf-8", errors="surrogateescape")
+            paths = [p for p in listed.split("\0") if p]
+        else:
+            paths = args.paths if args.paths else staged_paths()
+        chosen = select(args.root, paths)
     except Unmapped as why:
         print(f"changed_tests: {why}: the whole suite runs", file=sys.stderr)
         print(ALL)

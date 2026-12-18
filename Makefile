@@ -241,8 +241,8 @@ check-edit: install  ## the post-edit hook's check (D-264): a document runs the 
 	@if [ "$(CHECK_FAST_ARGS)" = "--only-records" ]; then $(PY) scripts/check_fast.py --make "$(MAKE)" --only-records; \
 	else $(MAKE) --no-print-directory -o install lint typecheck && echo "check-edit PASS: lint and types (the tests run at the commit, everything at the push)"; fi
 
-check-commit: install  ## a code commit's gate (D-264): check-fast without the test and Swift legs, then the tests the staged files reach; check-fast when they cannot be mapped
-	@sel=`$(PY) -B scripts/changed_tests.py`; rc=$$?; \
+check-commit: install  ## a code commit's gate (D-264): check-fast without the test and Swift legs, then the tests the staged files reach (CHECK_COMMIT_PATHS_FILE: the hooks' list) and the security-invariant tests; check-fast when they cannot be mapped
+	@set -f; sel=`$(PY) -B scripts/changed_tests.py $${CHECK_COMMIT_PATHS_FILE:+--paths-file "$$CHECK_COMMIT_PATHS_FILE"}`; rc=$$?; \
 	if [ $$rc -ne 0 ] || [ "$$sel" = ALL ]; then echo "check-commit: running the whole of check-fast"; $(PY) scripts/check_fast.py --make "$(MAKE)"; \
 	else $(PY) scripts/check_fast.py --make "$(MAKE)" --without test swift-test client-decls || exit 1; \
 	if [ -n "$$sel" ]; then MODEL_RANKING_REQUIRE_ARTIFACT=1 $(OFFLINE_RUN) $(PY) -m pytest -q -n auto --no-cov -p no:cacheprovider $$sel || exit 1; fi; \

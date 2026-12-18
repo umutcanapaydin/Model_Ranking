@@ -23,13 +23,19 @@ TREE = {
     "src/app/pkg/__init__.py": "",
     "src/app/pkg/c.py": "import app.b\n",
     "tests/__init__.py": "",
-    "tests/conftest.py": "",
+    "tests/conftest.py": "from tests import skips\n",
     "tests/unit/__init__.py": "",
     "tests/unit/helper.py": "from app.pkg.c import *\n",
     "tests/unit/test_a.py": "from app import a\n",
     "tests/unit/test_via_helper.py": "from .helper import *\n",
     "tests/unit/test_named.py": "MODULE = 'app.pkg.c'\n",
     "tests/unit/test_other.py": "import json\n",
+    # The review's M3: a module a conftest imports reaches every test, as `tests/conftest.py` imports `tests.skips`.
+    "tests/skips.py": "from app import b\n",
+    "tests/unit/test_skips_user.py": "from tests import skips\n",
+    # The review's M2: the register's cited tests run on every code commit; one cited file exists, one does not.
+    "docs/security-invariants.md": "| INV-1 | `tests/unit/test_cited.py::test_x` `tests/unit/test_gone.py::test_y` |\n",
+    "tests/unit/test_cited.py": "import json\n",
     # A conftest a test names: without its own rule it would reach that one test, not every test under it.
     "tests/unit/test_uses_conftest.py": "from tests.conftest import *\n",
 }
@@ -50,13 +56,14 @@ def tree(tmp_path: Path) -> Path:
 
 
 def test_a_module_reaches_the_tests_that_import_it_directly_through_modules_and_through_helpers(tree: Path) -> None:
-    out, code = _run(tree, "src/app/b.py")
+    out, code = _run(tree, "src/app/pkg/c.py")
     assert code == 0
-    assert set(out.split()) == {"tests/unit/test_a.py", "tests/unit/test_via_helper.py", "tests/unit/test_named.py"}
+    assert set(out.split()) == {"tests/unit/test_via_helper.py", "tests/unit/test_named.py", "tests/unit/test_cited.py"}
 
 
 def test_a_staged_test_runs_itself(tree: Path) -> None:
-    assert _run(tree, "tests/unit/test_other.py") == ("tests/unit/test_other.py", 0)
+    assert set(_run(tree, "tests/unit/test_other.py")[0].split()) == {"tests/unit/test_other.py",
+                                                                      "tests/unit/test_cited.py"}
 
 
 @pytest.mark.parametrize("path", ["src/app/lonely.py", "Makefile", "tests/conftest.py", "data/x.yaml",
@@ -64,12 +71,13 @@ def test_a_staged_test_runs_itself(tree: Path) -> None:
                                   "tests/fixtures/x.json", "pyproject.toml"])
 def test_what_it_cannot_map_runs_everything(tree: Path, path: str) -> None:
     """A module no test reaches, a path outside src/app and tests, a conftest, a deleted module: ALL."""
-    assert _run(tree, "src/app/b.py", path) == ("ALL", 0)
+    assert _run(tree, "src/app/pkg/c.py", path) == ("ALL", 0)
 
 
 def test_a_document_reaches_no_test(tree: Path) -> None:
     assert _run(tree, "docs/notes.md") == ("", 0)
-    assert set(_run(tree, "docs/notes.md", "src/app/a.py")[0].split()) == {"tests/unit/test_a.py"}
+    assert set(_run(tree, "docs/notes.md", "src/app/a.py")[0].split()) == {"tests/unit/test_a.py",
+                                                                           "tests/unit/test_cited.py"}
 
 
 def test_on_this_repository_a_module_reaches_its_own_tests_and_not_an_unrelated_one() -> None:
@@ -78,4 +86,24 @@ def test_on_this_repository_a_module_reaches_its_own_tests_and_not_an_unrelated_
     assert code == 0 and out != "ALL"
     selected = set(out.split())
     assert {"tests/unit/test_families.py", "tests/unit/test_coding_family_649.py"} <= selected
-    assert "tests/unit/test_bash_guard_bounds.py" not in selected
+    assert "tests/unit/test_c2b_counter.py" not in selected
+
+
+def test_a_test_helper_a_conftest_reaches_runs_everything(tree: Path) -> None:
+    """The review's M3: `tests/skips.py`, which the conftest imports, applies to every test. A module under src/app
+    the conftest imports is judged by the tests that import it (the conftest patches `build` and `refresh`, which
+    every module reaches)."""
+    assert _run(tree, "tests/skips.py") == ("ALL", 0)
+    assert set(_run(tree, "src/app/b.py")[0].split()) == {
+        "tests/unit/test_a.py", "tests/unit/test_via_helper.py", "tests/unit/test_named.py",
+        "tests/unit/test_skips_user.py", "tests/unit/test_uses_conftest.py", "tests/unit/test_cited.py"}
+
+
+def test_the_paths_file_is_read_in_place_of_the_index(tree: Path) -> None:
+    """The review's M1: the hook writes the staged paths, NUL-separated, before it clears `GIT_INDEX_FILE`."""
+    listed = tree / "paths"
+    listed.write_bytes(b"src/app/pkg/c.py\0docs/notes.md\0")
+    done = subprocess.run([sys.executable, "-B", str(SCRIPT), "--root", str(tree), "--paths-file", str(listed)],
+                          capture_output=True, text=True, check=False)
+    assert set(done.stdout.split()) == {"tests/unit/test_via_helper.py", "tests/unit/test_named.py",
+                                        "tests/unit/test_cited.py"}
