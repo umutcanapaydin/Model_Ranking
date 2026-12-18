@@ -79,18 +79,20 @@ def test_a_docs_only_amend_onto_a_code_commit_runs_check_fast(tmp_path: Path) ->
     assert _commit(repo, env, "src/a.py", "fix: code change").returncode == 0
     done = _amend(repo, env, "notes.md")
     assert done.returncode == 0, done
-    assert _logged(log) == ["check-fast", "check-docs", "check-fast"]
+    assert _logged(log) == ["check-commit", "check-docs", "check-commit"]  # D-264: a code commit's gate
     assert "#254" in done.stdout + done.stderr
 
 
 def test_an_amend_commit_msg_already_covered_runs_nothing_more(tmp_path: Path) -> None:
     repo, log, env = _repo(tmp_path)
     assert _commit(repo, env, "src/a.py", "fix: x").returncode == 0
-    assert _amend(repo, env, "src/b.py").returncode == 0          # code onto code: commit-msg ran check-fast
+    # D-264: code onto code: commit-msg ran check-commit on the amend's paths; the commit's run again (R2)
+    assert _amend(repo, env, "src/b.py").returncode == 0
     assert _git(repo, env, "commit", "-q", "--amend", "-m", "fix: y").returncode == 0   # reworded: check-fast
     assert _commit(repo, env, "docs/notes.md", "docs: notes").returncode == 0
     assert _amend(repo, env, "docs/more.md").returncode == 0      # docs onto docs: check-docs is enough
-    assert _logged(log) == ["check-fast", "check-fast", "check-fast", "check-docs", "check-docs"]
+    assert _logged(log) == ["check-commit", "check-commit", "check-commit", "check-fast", "check-docs",
+                            "check-docs"]
 
 
 def test_a_docs_only_amend_onto_a_red_commit_runs_check_red_not_check_fast(tmp_path: Path) -> None:
@@ -103,14 +105,14 @@ def test_a_docs_only_amend_onto_a_red_commit_runs_check_red_not_check_fast(tmp_p
 
 def test_a_red_target_is_said_and_the_amend_stands(tmp_path: Path) -> None:
     """The hook cannot refuse: git made the amend before it ran. It says the target is red."""
-    repo, log, env = _repo(tmp_path, fail="check-fast")
+    repo, log, env = _repo(tmp_path, fail="check-commit")
     assert _git(repo, env, "add", ".").returncode == 0
     _write(repo, "src/a.py")
     _git(repo, env, "add", "src/a.py")
     assert _git(repo, env, "commit", "-q", "--no-verify", "-m", "fix: x").returncode == 0
     done = _amend(repo, env, "notes.md")
     assert done.returncode == 0, done
-    assert _logged(log) == ["check-docs", "check-fast"]
+    assert _logged(log) == ["check-docs", "check-commit"]
     assert "FAILED" in done.stderr and "pre-push" in done.stderr, done.stderr
     shown = _git(repo, env, "show", "--name-only", "--format=", "HEAD").stdout.split()
     assert shown == ["notes.md", "src/a.py"]
@@ -122,7 +124,7 @@ def test_an_odd_file_name_is_read_as_commit_msg_reads_it(tmp_path: Path) -> None
     repo, log, env = _repo(tmp_path)
     assert _commit(repo, env, "src/a.py", "fix: x").returncode == 0
     assert _amend(repo, env, 'docs/né "q".md').returncode == 0
-    assert _logged(log) == ["check-fast", "check-docs", "check-fast"]
+    assert _logged(log) == ["check-commit", "check-docs", "check-commit"]  # D-264: a code commit's gate
 
 
 def test_a_rebase_runs_nothing(tmp_path: Path) -> None:
@@ -133,7 +135,7 @@ def test_a_rebase_runs_nothing(tmp_path: Path) -> None:
     assert _commit(repo, env, "notes.md", "docs: n").returncode == 0
     done = _git(repo, env, "rebase", "-q", "main")
     assert done.returncode == 0, done
-    assert _logged(log) == ["check-fast", "check-docs"]
+    assert _logged(log) == ["check-commit", "check-docs"]
 
 
 def test_the_hook_is_executable_posix_sh() -> None:

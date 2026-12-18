@@ -1042,7 +1042,7 @@ def test_a_rename_named_in_the_bypass_counts_both_sides(tmp_path: Path) -> None:
     _git(root, "commit", "-q", "-m", "docs: move", date="2026-10-10T14:00:00")
     moved = _git(root, "rev-parse", "--short", "HEAD")
     found = check.skip_ledger_problems(_bypass(moved), "m30-w1", _within(moved), root=root)
-    assert any(moved in p and "check-fast" in p for p in found), found
+    assert any(moved in p and "check-commit" in p for p in found), found
 
 
 def test_a_sha_no_commit_holds_is_a_problem_on_a_full_history(tmp_path: Path) -> None:

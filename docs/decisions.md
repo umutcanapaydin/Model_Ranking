@@ -7480,3 +7480,39 @@ models beside a combined list of December ones. #653's red test holds the spec a
 
 **Revisit when:** `arena_text_coding` stops publishing for 90 days, a third fresh coding board meets D-261 clause 3,
 or 1.2 sends the question's price cap (#650).
+
+## D-264 — An edit runs lint and types; a code commit runs the tests its files reach; the push runs everything
+
+**Owner ruling:** 2026-12-14, in chat *(translated)*: "speed plan approved: checks run once at the end; per change, lint
+and the touched tests; one `make gate` before the push." 2026-12-15: "give the speed plan's bundle, old and new line per
+file."
+
+**Context.** `make check-fast` (the whole offline suite in parallel) took about 7 minutes on 2026-12-14 (test leg 446 s,
+Swift 140 s, records 148 s). The post-edit hook ran it after every Write or Edit, and the commit-msg hook on every code
+commit. A fix PR of ten edits and three commits spent about 90 minutes waiting, and the pre-push `make gate` and CI ran
+the same suite again.
+
+**Decision.**
+1. **After an edit:** `make check-edit`. A document runs the record checks (`check_fast.py --only-records`, as before), and
+   any other file runs `lint` and `typecheck`. The hook line in `.claude/settings.json` is the owner's to apply (owner
+   bundle).
+2. **On a code commit:** `scripts/commit_gate.py` names `check-commit`, which runs `check-fast` without the `test`,
+   `swift-test` and `client-decls` legs, then pytest, offline, on the tests the staged files reach
+   (`scripts/changed_tests.py`). Those are the staged tests, and the tests whose imports reach a staged module through
+   `src/app`'s and `tests/`'s import graph.
+   - **Fails closed:** a staged path outside `src/app/**.py` and `tests/**.py` (other than Markdown docs), a conftest, a
+     deleted module, a module no test reaches, or a script error runs the whole `check-fast`.
+   - A merge, a red test commit and a docs-only commit keep their gates (`check-fast`, `check-red`, `check-docs`).
+   - The commit-msg hook's list of allowed gates gains `check-commit` (owner bundle).
+3. **Unchanged:** `make gate` before every push (`.githooks/pre-push`), the five required CI checks, the deploy gate and the
+   reviews.
+
+**Rationale.** The owner's ruling. The suite still runs whole, once before every push and in CI; the edit and the commit
+check what they can reach, in seconds or a minute, instead of everything every time.
+
+**Mitigation if violated:** a commit that breaks a test its files do not reach by import (a test reading a data file, or a
+behaviour reached only through a subprocess) is found at the push, not at the commit. The watch list row says when the
+commit check comes back.
+
+**Revisit when:** the watch list row's count is reached, or the suite gets fast enough that `check-fast` costs less than a
+minute.
