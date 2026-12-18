@@ -16,6 +16,8 @@
       "Bash(find:*)",
       "Bash(make check)",
       "Bash(make check-fast)",
+      "Bash(make check-edit)",
+      "Bash(make check-commit)",
       "Bash(make test)",
       "Bash(make lint)",
       "Bash(make typecheck)",
@@ -111,7 +113,7 @@
             "type": "command",
             "timeout": 600,
             "onFailure": "block",
-            "command": "cd \"$CLAUDE_PROJECT_DIR\" || exit 2; command -v make >/dev/null 2>&1 || { echo 'POST-EDIT CHECK CANNOT RUN: make is not installed (see INSTALL.md)' >&2; exit 2; }; a=; for py in python3 python; do \"$py\" -I -S -c 'import json' </dev/null >/dev/null 2>&1 && break; py=; done; if [ -n \"$py\" ] && [ -f scripts/post_edit_scope.py ]; then s=$(\"$py\" -I -S scripts/post_edit_scope.py 2>/dev/null) || s=; d=\"${s%%|*}\"; a=\"${s#*|}\"; if [ \"$d\" = SKIP ]; then echo \"POST-EDIT CHECK: skipped -- the edited file is outside this project and every work tree that carries DevFlow\"; exit 0; fi; [ -n \"$d\" ] && cd \"$d\" 2>/dev/null || cd \"$CLAUDE_PROJECT_DIR\"; fi; exec 4>&1; rc=$( { { make check-fast CHECK_FAST_ARGS=\"$a\" 2>&1; echo $? >&3; } | tee -a .claude/last-check.log >&4; } 3>&1 ); exec 4>&-; if [ \"$rc\" -eq 0 ] 2>/dev/null; then echo 'POST-EDIT CHECK: make check-fast GREEN'; else tail -n 40 .claude/last-check.log >&2 2>/dev/null; echo \"POST-EDIT CHECK: make check-fast FAILED (exit $rc) -- the lines above end .claude/last-check.log; fix before the next edit\" >&2; exit 2; fi"
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" || exit 2; command -v make >/dev/null 2>&1 || { echo 'POST-EDIT CHECK CANNOT RUN: make is not installed (see INSTALL.md)' >&2; exit 2; }; a=; for py in python3 python; do \"$py\" -I -S -c 'import json' </dev/null >/dev/null 2>&1 && break; py=; done; if [ -n \"$py\" ] && [ -f scripts/post_edit_scope.py ]; then s=$(\"$py\" -I -S scripts/post_edit_scope.py 2>/dev/null) || s=; d=\"${s%%|*}\"; a=\"${s#*|}\"; if [ \"$d\" = SKIP ]; then echo \"POST-EDIT CHECK: skipped -- the edited file is outside this project and every work tree that carries DevFlow\"; exit 0; fi; [ -n \"$d\" ] && cd \"$d\" 2>/dev/null || cd \"$CLAUDE_PROJECT_DIR\"; fi; exec 4>&1; rc=$( { { make check-edit CHECK_FAST_ARGS=\"$a\" 2>&1; echo $? >&3; } | tee -a .claude/last-check.log >&4; } 3>&1 ); exec 4>&-; if [ \"$rc\" -eq 0 ] 2>/dev/null; then echo 'POST-EDIT CHECK: make check-edit GREEN'; else tail -n 40 .claude/last-check.log >&2 2>/dev/null; echo \"POST-EDIT CHECK: make check-edit FAILED (exit $rc) -- the lines above end .claude/last-check.log; fix before the next edit\" >&2; exit 2; fi"
           }
         ]
       }

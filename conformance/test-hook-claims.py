@@ -64,8 +64,8 @@ NO_INTERPRETER = ("BLOCKED: this guard cannot read the tool call -- no working p
 PIN_ALTERED = "is not the guard the settings pin"
 PIN_MISSING = "is missing"
 UNREADABLE = "BLOCKED: this guard cannot read the tool call"
-POST_GREEN = "POST-EDIT CHECK: make check-fast GREEN"
-POST_FAILED = "POST-EDIT CHECK: make check-fast FAILED (exit 7) -- the lines above end .claude/last-check.log; fix before the next edit"
+POST_GREEN = "POST-EDIT CHECK: make check-edit GREEN"
+POST_FAILED = "POST-EDIT CHECK: make check-edit FAILED (exit 7) -- the lines above end .claude/last-check.log; fix before the next edit"
 POST_NO_MAKE = "POST-EDIT CHECK CANNOT RUN: make is not installed (see INSTALL.md)"
 # What the Windows Store alias does when Python is not installed: prints, and exits non-zero.
 BROKEN_PYTHON = ("#!/bin/sh\necho 'Python was not found; run without arguments to install from "
@@ -894,9 +894,9 @@ def main() -> int:
                     if r.returncode != want_rc or line not in text:
                         bad.append(f"the PostToolUse hook with {setup}: exit {r.returncode}, "
                                    f"expected {want_rc} and `{line}` on {stream}")
-                    if setup != "no-make" and "fake-make-args: check-fast" not in \
+                    if setup != "no-make" and "fake-make-args: check-edit" not in \
                             r.stdout.decode("utf-8", errors="replace"):
-                        bad.append("the PostToolUse hook does not call `make check-fast` after an edit")
+                        bad.append("the PostToolUse hook does not call `make check-edit` after an edit")
 
     # v7.2 (B-I1): the SessionStart hook names /start-session in the session's context -- no hook named a
     # skill, and "skills are not called" was the field's complaint.
