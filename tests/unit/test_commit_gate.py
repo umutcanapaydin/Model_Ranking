@@ -7,7 +7,9 @@ its staged paths and its subject, and refuses the commit when that gate fails:
   it is `make check-fast` without the Swift tests and the compiled gate, which read no Markdown;
 - `check-red` for a declared red test commit: the subject starts `test:` and says `red`, and a staged path is a
   test; it is `make check-fast` without the legs that run tests;
-- `check-fast` for any other commit.
+- `check-fast` for a merge and a commit with nothing staged;
+- `check-commit` for any other commit (D-264, #660): check-fast without the test and Swift legs, then the tests its
+  staged files reach.
 The hook reads the staged paths with `--no-renames`, so both sides of a rename count, and runs `HEAD`'s copy of
 the gate, so a commit that changes the gate is not judged by its own change.
 
@@ -46,11 +48,11 @@ def _gate() -> ModuleType:
     # Round 2, M1: nothing staged (a reworded amend) is judged as any commit is, never as docs-only.
     ([], "docs: x", "check-fast"),
     ([], RED, "check-fast"),
-    (["docs/control-events.csv"], "docs: x", "check-fast"),
-    (["src/app/adapter/main.py"], "fix: x", "check-fast"),
-    (["tests/unit/README.md"], "docs: x", "check-fast"),
-    ([".claude/skills/fix-issue/SKILL.md"], "docs: x", "check-fast"),
-    (["docs/release-testflight.MD"], "docs: x", "check-fast"),
+    (["docs/control-events.csv"], "docs: x", "check-commit"),
+    (["src/app/adapter/main.py"], "fix: x", "check-commit"),
+    (["tests/unit/README.md"], "docs: x", "check-commit"),
+    ([".claude/skills/fix-issue/SKILL.md"], "docs: x", "check-commit"),
+    (["docs/release-testflight.MD"], "docs: x", "check-commit"),
     # B1: a declared red test commit
     (["tests/unit/test_x.py"], RED, "check-red"),
     (["tests/unit/test_x.py", "src/app/x.py"], RED, "check-red"),
@@ -60,13 +62,13 @@ def _gate() -> ModuleType:
     (["tests/unit/test_x.py"], "test: the RED case of x", "check-red"),
     (["tests/unit/test_x.py"], "test: x (red)", "check-red"),
     # Round 2, M1: `red` as a word of its own, not inside `red-to-green` or `red-ish`.
-    (["tests/unit/test_x.py", "src/app/x.py"], "test: the red-to-green order holds", "check-fast"),
-    (["tests/unit/test_x.py"], "test: a red-ish case", "check-fast"),
-    (["tests/unit/test_x.py"], "test: the pre-red state", "check-fast"),
-    (["tests/unit/test_x.py"], "test: x holds", "check-fast"),
-    (["tests/unit/test_x.py"], "test: reduce the noise", "check-fast"),
-    (["tests/unit/test_x.py"], "fix: the red test passes", "check-fast"),
-    (["src/app/x.py"], RED, "check-fast"),
+    (["tests/unit/test_x.py", "src/app/x.py"], "test: the red-to-green order holds", "check-commit"),
+    (["tests/unit/test_x.py"], "test: a red-ish case", "check-commit"),
+    (["tests/unit/test_x.py"], "test: the pre-red state", "check-commit"),
+    (["tests/unit/test_x.py"], "test: x holds", "check-commit"),
+    (["tests/unit/test_x.py"], "test: reduce the noise", "check-commit"),
+    (["tests/unit/test_x.py"], "fix: the red test passes", "check-commit"),
+    (["src/app/x.py"], RED, "check-commit"),
 ])
 def test_the_gate_reads_the_paths_and_the_subject(paths: list[str], subject: str, target: str) -> None:
     assert _gate().target(paths, subject) == target
@@ -136,12 +138,12 @@ def _editor(tmp_path: Path, message: str) -> str:
 @pytest.mark.parametrize(("form", "message", "target"), [
     ("-m", ["test: e, red"], "check-red"),
     # Under -m git keeps a `#` line: the subject is `#241 wire e`, which declares nothing (the review's probe).
-    ("-m", ["#241 wire e", "test: e, red"], "check-fast"),
+    ("-m", ["#241 wire e", "test: e, red"], "check-commit"),
     ("-m", ["test: y\n# red"], "check-red"),
     # In the editor git strips its comment lines, the template's and any typed.
     ("editor", "test: x, red", "check-red"),
     ("editor", "# a note to self\ntest: y, red", "check-red"),
-    ("editor", "test: y\n# red", "check-fast"),
+    ("editor", "test: y\n# red", "check-commit"),
 ])
 def test_the_subject_is_read_as_git_records_it(tmp_path: Path, form: str, message: str | list[str],
                                                target: str) -> None:
@@ -167,13 +169,13 @@ SCISSORS = "# ------------------------ >8 ------------------------"
 
 @pytest.mark.parametrize(("config", "message", "target"), [
     # core.commentChar: the editor drops the lines that start with it, and keeps `#` ones (mutant X3).
-    ({"core.commentChar": ";"}, "test: y\n; red", "check-fast"),
+    ({"core.commentChar": ";"}, "test: y\n; red", "check-commit"),
     ({"core.commentChar": ";"}, "test: y\n# red", "check-red"),
     # commit.cleanup whitespace keeps comment lines in the editor too (mutant X4).
-    ({"commit.cleanup": "whitespace"}, "# a note\ntest: y, red", "check-fast"),
+    ({"commit.cleanup": "whitespace"}, "# a note\ntest: y, red", "check-commit"),
     # The scissors cut drops the line and what follows, under commit.cleanup scissors or commit.verbose (X5).
-    ({"commit.cleanup": "scissors"}, f"test: y\n{SCISSORS}\nred", "check-fast"),
-    ({"commit.verbose": "true"}, f"test: y\n{SCISSORS}\nred", "check-fast"),
+    ({"commit.cleanup": "scissors"}, f"test: y\n{SCISSORS}\nred", "check-commit"),
+    ({"commit.verbose": "true"}, f"test: y\n{SCISSORS}\nred", "check-commit"),
 ])
 def test_the_subject_follows_gits_cleanup_settings(tmp_path: Path, config: dict[str, str], message: str,
                                                    target: str) -> None:
@@ -208,7 +210,7 @@ def test_the_hook_gates_a_merge_with_check_fast(tmp_path: Path) -> None:
     assert _commit(repo, env, "docs/notes.md", "docs: notes").returncode == 0
     _git(repo, env, "checkout", "-q", "main")
     assert _git(repo, env, "merge", "-q", "--no-ff", "--no-edit", "side").returncode == 0
-    assert _logged(log) == ["check-fast", "check-docs", "check-fast"]
+    assert _logged(log) == ["check-commit", "check-docs", "check-fast"]
 
 
 def test_the_hook_is_commit_msg_and_the_pre_commit_hook_is_gone() -> None:
@@ -222,7 +224,7 @@ def test_the_hook_runs_each_target_by_the_commit(tmp_path: Path) -> None:
     assert _commit(repo, env, "docs/notes.md").returncode == 0
     assert _commit(repo, env, "src/app/x.py", "fix: x").returncode == 0
     assert _commit(repo, env, "tests/unit/test_x.py", RED).returncode == 0
-    assert _logged(log) == ["check-docs", "check-fast", "check-red"]
+    assert _logged(log) == ["check-docs", "check-commit", "check-red"]
 
 
 def test_the_hook_refuses_the_commit_when_its_gate_fails(tmp_path: Path) -> None:
@@ -239,7 +241,7 @@ def test_a_rename_out_of_the_code_directories_counts_both_paths(tmp_path: Path) 
     (repo / "docs").mkdir()
     assert _git(repo, env, "mv", "tests/unit/test_x.py", "docs/test_x.md").returncode == 0
     assert _git(repo, env, "commit", "-q", "-m", "docs: move").returncode == 0
-    assert _logged(log)[-1] == "check-fast"
+    assert _logged(log)[-1] == "check-commit"
 
 
 def test_a_commit_that_changes_the_gate_is_judged_by_heads_copy(tmp_path: Path) -> None:
@@ -248,11 +250,11 @@ def test_a_commit_that_changes_the_gate_is_judged_by_heads_copy(tmp_path: Path) 
     _git(repo, env, "add", "scripts/commit_gate.py")
     assert _git(repo, env, "commit", "-q", "-m", "fix: the gate").returncode == 0
     gate = repo / "scripts" / "commit_gate.py"
-    gate.write_text(gate.read_text(encoding="utf-8").replace('return "check-fast"', 'return "check-docs"'),
+    gate.write_text(gate.read_text(encoding="utf-8").replace('return "check-commit"', 'return "check-docs"'),
                     encoding="utf-8")
     _git(repo, env, "add", "scripts/commit_gate.py")
     assert _commit(repo, env, "src/app/x.py", "fix: x").returncode == 0
-    assert _logged(log)[-1] == "check-fast"
+    assert _logged(log)[-1] == "check-commit"
 
 
 def test_a_missing_make_is_said_as_such(tmp_path: Path) -> None:
@@ -291,9 +293,9 @@ def test_r1_says_who_checks_a_red_commit_and_claims_no_check_nobody_holds() -> N
     assert "swift-build-tests" in r1 and "pytest-collect" in r1, r1
 
 
-def test_the_hook_runs_only_the_three_gates(tmp_path: Path) -> None:
+def test_the_hook_runs_only_the_four_gates(tmp_path: Path) -> None:
     """Round 2, R1: the hook ran whatever name HEAD's gate printed, so a committed gate that printed `help` let
-    the next commit pass on `make help`. A name other than check-fast, check-red or check-docs is refused."""
+    the next commit pass on `make help`. A name other than check-fast, check-red, check-docs or check-commit is refused."""
     repo, log, env = _repo(tmp_path)
     _git(repo, env, "add", "scripts/commit_gate.py")
     assert _commit(repo, env, "src/app/x.py", "fix: x").returncode == 0
@@ -316,3 +318,38 @@ def test_r1_and_experience_say_why_check_red_leaves_out_the_privacy_gate() -> No
     assert "runs every leg but the tests" not in experience
     gate = re.sub(r"\s+", " ", (ROOT / "scripts" / "commit_gate.py").read_text(encoding="utf-8"))
     assert "`conformance`, `client-decls`)" not in gate and "dump" in gate
+
+
+def _paths_make(tmp_path: Path, env: dict[str, str]) -> Path:
+    """A `make` that also records the file `CHECK_COMMIT_PATHS_FILE` names, and the paths in it, one run a line."""
+    seen = tmp_path / "paths.log"
+    stub = tmp_path / "bin" / "make"
+    stub.write_text("#!/bin/sh\n"
+                    f"echo \"$*\" >> '{tmp_path / 'make.log'}'\n"
+                    'if [ -n "${CHECK_COMMIT_PATHS_FILE:-}" ]; then\n'
+                    f"  printf '%s ' \"$CHECK_COMMIT_PATHS_FILE\" >> '{seen}'\n"
+                    f"  tr '\\000' ' ' < \"$CHECK_COMMIT_PATHS_FILE\" >> '{seen}'\n"
+                    f"  echo >> '{seen}'\n"
+                    "fi\n", encoding="utf-8")
+    stub.chmod(0o755)
+    return seen
+
+
+@pytest.mark.parametrize(("form", "want"), [("-a", ["src/a.py", "src/b.py"]), ("-o", ["src/b.py"])])
+def test_check_commit_is_handed_the_paths_git_commits(tmp_path: Path, form: str, want: list[str]) -> None:
+    """The D-264 review's M1 and M7: the hook writes the index git is committing to `CHECK_COMMIT_PATHS_FILE` before
+    it clears `GIT_INDEX_FILE`, so `git commit -a` and `-o` hand check-commit what they commit; and M6: the file is
+    removed when the hook exits."""
+    repo, log, env = _repo(tmp_path)
+    seen = _paths_make(tmp_path, env)
+    assert _commit(repo, env, "src/a.py", "fix: a").returncode == 0
+    assert _commit(repo, env, "src/b.py", "fix: b").returncode == 0
+    for name in ("src/a.py", "src/b.py"):
+        (repo / name).write_text("changed\n", encoding="utf-8")
+    args = ["commit", "-q", "-a", "-m", "fix: both"] if form == "-a" else ["commit", "-q", "-o", "src/b.py", "-m", "fix: b"]
+    assert _git(repo, env, *args).returncode == 0
+    assert _logged(log)[-1] == "check-commit"
+    last = seen.read_text(encoding="utf-8").splitlines()[-1].split()
+    assert sorted(last[1:]) == want
+    assert not Path(last[0]).exists(), "the hook left its list of staged paths behind"
+
