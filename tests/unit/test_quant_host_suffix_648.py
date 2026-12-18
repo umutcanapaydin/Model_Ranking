@@ -117,3 +117,14 @@ def test_a_hosted_pair_is_not_listed_when_the_hosted_name_did_not_register() -> 
     report = reconcile(conn, today=TODAY)
     assert _id("zeta-9-nova-fp8-acme") not in _served(conn)
     assert not [pair for pair in report.duplicates if pair.startswith(_id("zeta-9-nova-fp8-acme"))]
+
+
+def test_a_size_after_a_quantization_word_is_no_host() -> None:
+    """The release Security delta's M36: `-fp8-70b` and `-fp8-7b` are two sizes, never joined onto the bare model
+    (D-258 clause 3), and no pair of a model with itself is listed."""
+    conn = _conn(["zeta-9-fp8-70b", "zeta-9-fp8-7b", "Zeta 9"])
+    report = reconcile(conn, today=TODAY)
+    assert _model_of(conn, "zeta-9-fp8-70b") != _model_of(conn, "zeta-9-fp8-7b")
+    assert _id("Zeta 9") not in {_model_of(conn, "zeta-9-fp8-70b"), _model_of(conn, "zeta-9-fp8-7b")}
+    assert not [pair for pair in report.duplicates if pair.split(" ~ ")[0] == pair.split(" ~ ")[1]]
+
