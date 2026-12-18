@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 from app.workflows import access
 from app.workflows.schema import connect
 
+from .agentic_board import pin_agentic_to_deepswe
 from .test_api_v1 import _seeded_db
 
 # #260: credits. #378 (D-218 clause 1): `unpriced_models`, the models only a quality-only board names.
@@ -87,9 +88,10 @@ def test_each_standing_carries_the_effort_of_its_own_evidence() -> None:
         "a": "max", "b": "unspecified", "c": "unspecified", "d": "unspecified", "unpriced": "unspecified"}
 
 
-def test_a_board_a_surface_ranks_at_one_effort_stands_at_that_effort() -> None:
-    """Code review B1, D-112: `agentic-coding` ranks DeepSWE at `high`, so the board the phone gets
+def test_a_board_a_surface_ranks_at_one_effort_stands_at_that_effort(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Code review B1, D-112: `agentic-coding` ranked DeepSWE at `high`, so the board the phone gets
     is the board that surface ranks -- not each model's best row at any effort."""
+    pin_agentic_to_deepswe(monkeypatch)  # D-265: the effort contract is read on DeepSWE, the board it was written for
     conn = _conn()
     for raw, model, score, effort in (("a_max", "a", 70.0, "max"), ("a_high", "a", 50.0, "high"),
                                       ("b_high", "b", 60.0, "high"), ("c_low", "c", 90.0, "low")):
@@ -393,9 +395,10 @@ def test_equal_best_scores_disclose_the_newest_runs_effort() -> None:
     assert [(s["model"], s["effort"]) for s in board["standings"]] == [("a", "max")]
 
 
-def test_every_board_of_a_benchmark_a_surface_ranks_at_one_effort_stands_at_it() -> None:
+def test_every_board_of_a_benchmark_a_surface_ranks_at_one_effort_stands_at_it(monkeypatch: pytest.MonkeyPatch) -> None:
     """Second review R5: a surface ranks its BENCHMARK across every source (D-112), so the policy
     follows the benchmark, not only the surface's primary source."""
+    pin_agentic_to_deepswe(monkeypatch)  # D-265: the effort contract is read on DeepSWE, the board it was written for
     conn = _conn()
     for source in ("epoch_deepswe_external", "swebench"):
         _score(conn, source, "DeepSWE", "% resolved", f"{source}_a_max", "a", 70.0, effort="max")
@@ -416,6 +419,7 @@ def test_two_surfaces_ranking_one_benchmark_at_different_efforts_are_refused(
 
     from app.workflows.categories import CATEGORIES
 
+    pin_agentic_to_deepswe(monkeypatch)  # D-265: the effort contract is read on DeepSWE, the board it was written for
     spec = next(s for s in CATEGORIES.values() if s.ranking_effort)
     monkeypatch.setitem(CATEGORIES, "probe", dataclasses.replace(spec, id="probe", ranking_effort="max"))
     conn = _conn()
@@ -605,8 +609,9 @@ def test_only_exactly_equal_scores_share_a_position() -> None:
         ("a", 1), ("b", 2)]
 
 
-def test_a_boards_date_ignores_rows_its_effort_policy_excludes() -> None:
-    """Fourth Tester M1: DeepSWE stands at `high`, so a newer `max` run does not date the board."""
+def test_a_boards_date_ignores_rows_its_effort_policy_excludes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fourth Tester M1: DeepSWE stood at `high`, so a newer `max` run did not date the board."""
+    pin_agentic_to_deepswe(monkeypatch)  # D-265: the effort contract is read on DeepSWE, the board it was written for
     conn = _conn()
     _score(conn, "epoch_deepswe_external", "DeepSWE", "% resolved", "a_high", "a", 50.0, effort="high",
            run_date="2026-08-01")

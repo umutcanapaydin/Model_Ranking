@@ -25,7 +25,9 @@ from dataclasses import dataclass
 FAMILIES: dict[str, tuple[str, ...]] = {
     # D-261 (#649), D-262 (#653): Arena's coding and WebDev boards, the engine's own answer ranking on the first.
     "coding": ("arena_text_coding", "arena_webdev"),
-    "agentic-coding": ("datacurve_deepswe", "terminalbench_4_1", "arena_agent"),  # D-263 (#654): TB 4.1.0
+    # D-265 (#651): Arena's agent board first, the engine's own answer ranking on it; DeepSWE stays declared and D-260
+    # leaves it out while its newest job is older than 90 days.
+    "agentic-coding": ("arena_agent", "terminalbench_4_1", "datacurve_deepswe"),
     "assistant": ("arena",),
     "everyday": ("epoch_eci", "arena", "epoch_mmlu", "livebench", "simplebench"),  # #379 (D-219 clause 3)
     "expert": ("epoch_gpqa", "arena_text_expert", "epoch_mmlu"),

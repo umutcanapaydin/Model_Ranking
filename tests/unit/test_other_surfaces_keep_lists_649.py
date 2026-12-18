@@ -63,7 +63,7 @@ def client(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> TestClien
 def test_the_categories_serve_each_surface_its_own_list(client: TestClient) -> None:
     served = {c["id"]: c for c in client.get("/v1/categories").json()["categories"]}
     assert served["web-dev"]["boards"] == ["arena_webdev", "arena_text_coding"]
-    assert served["agentic-coding"]["boards"] == ["datacurve_deepswe", "terminalbench_4_1", "arena_agent"]
+    assert served["agentic-coding"]["boards"] == ["arena_agent", "terminalbench_4_1", "datacurve_deepswe"]  # D-265
     assert served["computer-use"]["boards"] == ["terminalbench_4_1", "arena_agent"]
     assert served["computer-use"]["stale_boards"] == ["osworld_verified"]
     assert "osworld_verified" in {b["id"] for b in client.get("/v1/boards").json()["boards"]}

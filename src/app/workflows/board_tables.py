@@ -18,6 +18,10 @@ ELO_BAND = (0.0, 5000.0)
 IPS_METRIC = "ips"
 AGENT_HARNESS = "arena-agent"
 IPS_BAND = (-1.0, 1.0)
+#: D-265 (#651): an IPS score is stored times 100 ("IPS points"), as DeepSWE's pass@1 is stored as a percentage: the
+#: engine and app 1.1.0 print a score to one decimal, and 0.345 would read `0.3`, three cards apart reading alike.
+#: The band above is checked on the source's own value, before the scale.
+IPS_SCALE = 100.0
 
 #: The Creative Commons licences served data is under, each in the project's `CC-BY-4.0` convention
 #: and with the URI CC BY 4.0 section 3(a)(1)(C) asks a notice to carry (#124).
@@ -222,6 +226,11 @@ class ArenaSlice:
     @property
     def band(self) -> tuple[float, float]:
         return IPS_BAND if self.metric == IPS_METRIC else ELO_BAND
+
+    @property
+    def scale(self) -> float:
+        """What a stored score is the source's value times: IPS points for an agent board (D-265)."""
+        return IPS_SCALE if self.metric == IPS_METRIC else 1.0
 
     @property
     def minimum_rows(self) -> int:

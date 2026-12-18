@@ -17,8 +17,8 @@ from app.workflows.families import FAMILIES
 # (surface, primary_source, primary_benchmark, metric, score_unit, secondary_benchmark, value_window, close_call, family)
 BEFORE = (
     ("assistant", "arena", "Arena text", "elo", "Elo", None, 30.0, 8.0, ("arena",)),
-    ("agentic-coding", "datacurve_deepswe", "DeepSWE", "% resolved", "points", None, 3.0, 2.6,
-     ("datacurve_deepswe", "terminalbench_4_1", "arena_agent")),
+    ("agentic-coding", "arena_agent", "Agent Arena", "ips", "IPS points", "Terminal-Bench 4.1", 5.8, 1.5,  # D-265 (#651)
+     ("arena_agent", "terminalbench_4_1", "datacurve_deepswe")),
     ("everyday", "epoch_eci", "Epoch Capabilities Index", "ECI", "ECI", "MMLU", 3.0, 0.5,
      ("epoch_eci", "arena", "epoch_mmlu", "livebench", "simplebench")),
     ("expert", "epoch_gpqa", "GPQA Diamond", "% correct", "points", None, 5.0, 5.0,

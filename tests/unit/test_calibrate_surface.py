@@ -16,9 +16,9 @@ from pathlib import Path
 import pytest
 
 RECORDS = {"computer-use": "docs/research/issue-654-computer-use-calibration.json",  # D-263 (#654): TB 4.1.0
-           "abstract": "docs/research/d194-abstract-calibration.json",
-           # D-216 clause 5 (#265): `agentic-coding` on Datacurve's own DeepSWE dataset.
-           "agentic-coding": "docs/research/d216-agentic-coding-calibration.json"}
+           # D-265 (#651): `agentic-coding` left this script's records: it is measured by D-262's rule, and
+           # `tests/unit/test_agentic_coding_cards_651.py` holds its spec to its own record.
+           "abstract": "docs/research/d194-abstract-calibration.json"}
 
 
 def _script():  # imported lazily, so this file collects before the script exists

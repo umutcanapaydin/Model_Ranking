@@ -23,6 +23,8 @@ from app.workflows.recommend import main
 from app.workflows.registry import canonicalize, resolve_effort
 from app.workflows.schema import EFFORT_LEVELS, connect
 
+from .agentic_board import pin_agentic_to_deepswe
+
 SOURCE_URL = "https://epoch.ai/data/benchmark_data.zip#deepswe_external.csv"
 
 
@@ -250,9 +252,10 @@ def _effort_cli_db(path: Path) -> None:
 
 
 def test_live_recommendation_ranks_high_and_discloses_higher_effort(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """REQ-REC-011: the real CLI ranks one DATA level and publishes the range."""
+    pin_agentic_to_deepswe(monkeypatch)  # D-265: the effort contract is read on DeepSWE, the board it was written for
     db = tmp_path / "advisor.db"
     _effort_cli_db(db)
     assert main(["--db", str(db), "--task", "agentic-coding"]) == 0
@@ -277,9 +280,10 @@ def test_live_recommendation_ranks_high_and_discloses_higher_effort(
 
 
 def test_live_subscription_answer_carries_the_same_effort_contract(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """REQ-REC-011: the plan CLI cannot drop the effort/range disclosure."""
+    pin_agentic_to_deepswe(monkeypatch)  # D-265: the effort contract is read on DeepSWE, the board it was written for
     db = tmp_path / "advisor.db"
     _effort_cli_db(db)
     assert (
@@ -307,8 +311,11 @@ def test_live_subscription_answer_carries_the_same_effort_contract(
     assert "only" not in by_model["Claude Opus 5"]["effort_note"]
 
 
-def test_ranking_export_rounds_every_score_without_rounding_internal_math(tmp_path: Path) -> None:
+def test_ranking_export_rounds_every_score_without_rounding_internal_math(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """D-109/REQ-REC-011: raw selection, one-decimal CSV+JSON boundary."""
+    pin_agentic_to_deepswe(monkeypatch)  # D-265: the effort contract is read on DeepSWE, the board it was written for
     db = tmp_path / "advisor.db"
     _effort_cli_db(db)
     conn = connect(str(db))
@@ -328,8 +335,11 @@ def test_ranking_export_rounds_every_score_without_rounding_internal_math(tmp_pa
     assert (csv_gpt["score"], csv_gpt["higher_effort_score"]) == ("60.6", "75.6")
 
 
-def test_coverage_entrypoint_requires_the_category_effort(tmp_path: Path, capsys) -> None:
+def test_coverage_entrypoint_requires_the_category_effort(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
     """REQ-CAN-005: max-only evidence cannot make a high-policy plan scoreable."""
+    pin_agentic_to_deepswe(monkeypatch)  # D-265: the effort contract is read on DeepSWE, the board it was written for
     db = tmp_path / "advisor.db"
     _effort_cli_db(db)
     conn = connect(str(db))

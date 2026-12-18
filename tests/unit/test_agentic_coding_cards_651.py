@@ -31,7 +31,7 @@ TODAY = dt.date(2026, 12, 18)
 
 def _board(**header: object) -> str:
     """The recorded leaderboard with its header replaced (its rows kept)."""
-    board = json.loads(FIXTURE.read_text())
+    board = json.loads(FIXTURE.read_text(encoding="utf-8"))
     for key in ("latest_job", "generated_at"):
         board.pop(key, None)
     board.update(header)
@@ -40,7 +40,7 @@ def _board(**header: object) -> str:
 
 def test_deepswe_rows_carry_the_date_of_the_leaderboards_newest_job() -> None:
     """#651: the board's newest job (`latest_job.finished_at`) dates every row, so D-259/D-260 can judge the board."""
-    rows, _ = parse_datacurve(FIXTURE.read_text())
+    rows, _ = parse_datacurve(FIXTURE.read_text(encoding="utf-8"))
     assert rows
     assert {row.run_date for row in rows} == {"2026-09-01"}
 
@@ -88,7 +88,7 @@ def test_agentic_coding_ranks_on_the_agent_arena_with_thresholds_measured_there(
     assert spec.ranking_effort is None  # each model at its best run, as the agent board itself stands
     assert (spec.value_window, spec.close_call) == (5.8, 1.5)  # docs/research/issue-651-agentic-coding-calibration.json
     record = json.loads((pathlib.Path(__file__).parents[2] / "docs" / "research"
-                         / "issue-651-agentic-coding-calibration.json").read_text())
+                         / "issue-651-agentic-coding-calibration.json").read_text(encoding="utf-8"))
     assert (record["value_window"], record["close_call"]) == (spec.value_window, spec.close_call)
 
 
@@ -96,8 +96,8 @@ def test_agentic_codings_family_leads_with_the_fresh_boards() -> None:
     """D-265: Arena agent first, Terminal-Bench 4.1 second; DeepSWE stays declared, and D-260 leaves it out while it is
     older than 90 days."""
     assert families.FAMILIES["agentic-coding"] == ("arena_agent", "terminalbench_4_1", "datacurve_deepswe")
-    ages = {"arena_agent": 1, "terminalbench_4_1": 4, "datacurve_deepswe": 108}
-    led = families.led_family(families.FAMILIES["agentic-coding"], ages)
+    evidence = {"arena_agent": "2026-12-17", "terminalbench_4_1": "2026-12-14", "datacurve_deepswe": "2026-09-01"}
+    led = families.led_family(families.FAMILIES["agentic-coding"], evidence, TODAY)
     assert led.boards == ("arena_agent", "terminalbench_4_1")
     assert led.stale_boards == ("datacurve_deepswe",)
 
@@ -157,3 +157,39 @@ def test_the_served_family_leaves_out_the_stale_deepswe(client: tuple[TestClient
     assert "datacurve_deepswe" not in agentic["boards"]
     assert "datacurve_deepswe" in agentic["stale_boards"]
     assert agentic["primary_board"] == "arena_agent"
+
+
+def test_an_agent_board_stored_before_the_scale_is_not_carried(tmp_path: pathlib.Path) -> None:
+    """D-265 clause 4: an artifact built before D-265 holds Agent Arena's IPS as fractions. A night whose agent fetch
+    fails does not carry them (ranked under thresholds measured in points, every model would read as a close call):
+    the source fails as an unreachable one does. A board stored in points is carried as before."""
+    import sqlite3
+
+    from app.workflows.build import Carry
+    from app.workflows.schema import connect
+
+    from .test_carry_forward import NOW, _iso, _rows
+
+    def live_with(scores: list[float], name: str) -> pathlib.Path:
+        live = tmp_path / f"{name}.db"
+        connect(str(live)).close()
+        raw = sqlite3.connect(live)
+        raw.executemany(
+            "INSERT INTO scores (raw_name, benchmark, metric, score, harness, effort, run_date, source, source_url, "
+            "observed_at) VALUES (?, 'Agent Arena', 'ips', ?, 'arena-agent', 'max', '2026-12-17', 'arena_agent', "
+            "'u', ?)", [(f"m{i}", score, _iso(1)) for i, score in enumerate(scores)])
+        raw.commit()
+        raw.close()
+        return live
+
+    before = live_with([0.345, 0.291, -0.16], "before")
+    conn = connect(str(tmp_path / "candidate-before.db"))
+    carry = Carry(live=before, last_ok={"arena_agent": _iso(1)}, now=NOW)
+    assert carry.restore(conn, "arena_agent") == "absent"
+    assert _rows(conn, "arena_agent") == []
+
+    after = live_with([34.5, 29.1, -16.0], "after")
+    conn = connect(str(tmp_path / "candidate-after.db"))
+    carry = Carry(live=after, last_ok={"arena_agent": _iso(1)}, now=NOW)
+    assert carry.restore(conn, "arena_agent") == "carried"
+    assert len(_rows(conn, "arena_agent")) == 3
