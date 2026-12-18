@@ -44,7 +44,7 @@ _LEADERBOARD_SOURCE = "deep-swe"
 #: D-216 clause 3: a row that states no effort ran at its model's default and stands at `agentic-coding`'s level.
 DEFAULT_EFFORT = "high"
 #: #651: the newest job's finish time, an ISO 8601 UTC timestamp (`2026-09-01T07:35:13Z`); its day dates the board.
-_JOB_TIME = re.compile(r"(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})")
+_JOB_TIME = re.compile(r"(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,6})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)")
 
 
 def leaderboard_url(version: tuple[int, ...]) -> str:
@@ -113,10 +113,15 @@ def _newest_job_date(board: dict[str, Any]) -> str | None:
     finished = job.get("finished_at") if isinstance(job, dict) else None
     if not isinstance(finished, str) or len(finished) > 40 or not (found := _JOB_TIME.fullmatch(finished)):
         return None
+    # The whole instant, not its date prefix: a time of day that is no instant (`99:99:99`) dates nothing, the day is
+    # the instant's day in UTC, and a day after today dates nothing either -- a board dated in the future would never
+    # age out of its family (the release Security delta 2026-12-18f's M40).
     try:
-        return dt.date.fromisoformat(found.group(1)).isoformat()
+        finished_at = dt.datetime.fromisoformat(found.group(0).replace("Z", "+00:00"))
     except ValueError:
         return None
+    day = finished_at.astimezone(dt.UTC).date()
+    return day.isoformat() if day <= dt.datetime.now(dt.UTC).date() else None
 
 
 def _row(entry: object, source: str, board_date: str | None = None) -> ScoreRow | None:
