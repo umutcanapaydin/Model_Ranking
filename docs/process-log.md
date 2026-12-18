@@ -2138,3 +2138,10 @@ taken out, and its failures as the ones to avoid; a search of the decisions woul
 - `_before_quantization` gives that name, and `_affix_targets` joins on it or lists the pair; `_duplicates` keeps such a pair when only its left side registered. On the fresh build it moves one name (`hy4-fp8-modal_high` onto `hy4`).
 - #647: a priced derived model whose every spelling is a lower-case slug is served with its words capitalised, as a media id is (#544): `Hy4 Flash` in the test (on the fresh build a board already names it so); on the fresh build `DeepSeek V4.1 Flash 1214` and `Mistral 5 Flash` move (two of #657's three). A score-only model keeps its board's spelling (D-258 clause 2); a dotted slug (`global.amazon.ergo-1.0`, #657's split) keeps its spelling; OpenAI's lower-case names come from the table and do not move.
 - Lesson: a capitalisation rule for "names nobody wrote" has to be dry-run over the priced lower-case names first; three of them were the maker's own spelling, and one was a route.
+
+## 2026-12-18 · enhancement/speed-commit-gate-main — the D-264 speed work on main's line, ahead of Terminal-Bench (#660)
+- The old branch (#661) sat on #659's Terminal-Bench 4.1 work, which the owner held back from main; the ten speed commits were cherry-picked onto main (`f563968`), conflicts only in records (#659's own decision, its process-log entry and a `docs/later.md` line, dropped).
+- The owner's bundle commit `1fe06f9` is byte-identical to the patch reviewed PASS (`d8dc70c3`); the Security-Reviewer compared it with `cmp`.
+- Release deltas on 6fdc45a..head: Tester MINOR (M41, an empty index or an unparseable file must run everything, closed by a test); Security PASS (M38, the selector's and the gate's code-directory lists compared by a test).
+- The Tester's seat could not commit: `core.hooksPath` is an absolute path to the main checkout, so every worktree ran the main checkout's commit-msg, which predated `check-commit`; the speed branch moved into the main checkout to fix it.
+- Lesson: a hook path that names one checkout gives every worktree that checkout's hooks; a branch that changes a hook is tested only once that checkout is on it.
