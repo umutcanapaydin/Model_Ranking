@@ -13,11 +13,14 @@
 #   commit -- the amended commit's paths against its first parent: the target the commit needs.
 # It runs `make <commit>` unless commit-msg's run already covered it: the commit is docs-only, or the two
 # targets are the same, or commit-msg ran check-fast. A merge needs check-fast, as commit-msg says.
+# check-commit (D-264) is the exception to "the same": commit-msg ran it on the amend's own paths, and the tests
+# the amended commit's other paths reach did not run, so it runs again over the commit's paths against its parent
+# (CHECK_COMMIT_PATHS_FILE, NUL-separated; the D-264 review's R2).
 # Paths go to the gate NUL-separated (`git diff -z`, `xargs -0`), so no file name is quoted or split.
 #
 # IT CANNOT REFUSE. The amend is made when git runs this hook, and git ignores its exit status. A red target
 # is printed loudly, and pre-push's `make gate` stops the push. Anything this hook cannot read -- no input
-# line, no gate, an answer that is not one of the three targets -- runs check-fast, never skips.
+# line, no gate, an answer that is not one of the four targets -- runs check-fast, never skips.
 #
 # NOT COVERED. `rebase` (commit-msg does not run there either; pre-push's `make gate` does). An amend made
 # with `--no-verify`: commit-msg did not run, and this hook still assumes it did.
@@ -41,10 +44,10 @@ ask() {
   fi
   answer="$(git diff -z --name-only --no-renames "$2" "$3" -- | xargs -0 "$py" -B "$gate" --subject "$1" --)" \
     || answer=unknown
-  case "$answer" in check-fast|check-red|check-docs) echo "$answer" ;; *) echo unknown ;; esac
+  case "$answer" in check-fast|check-red|check-docs|check-commit) echo "$answer" ;; *) echo unknown ;; esac
 }
 
-needed=check-fast ran=unknown
+needed=check-fast ran=unknown base=""
 py="$(command -v python3 || command -v python)" || py=""
 if [ -z "$py" ]; then
   echo "post-rewrite: no python3 or python on PATH (see INSTALL.md); running check-fast" >&2
@@ -62,8 +65,8 @@ else
     subject="$(git log -1 --format=%s "$new")"
     set -- $(git rev-list --parents -n 1 "$new")
     case $# in
-      1) needed="$(ask "$subject" "$(git hash-object -t tree /dev/null)" "$new")" ;;   # a root commit
-      2) needed="$(ask "$subject" "$new^1" "$new")" ;;
+      1) base="$(git hash-object -t tree /dev/null)"; needed="$(ask "$subject" "$base" "$new")" ;;   # a root commit
+      2) base="$new^1"; needed="$(ask "$subject" "$base" "$new")" ;;
       *) needed=check-fast ;;                                                            # a merge
     esac
     ran="$(ask "$subject" "$old" "$new")"
@@ -74,8 +77,15 @@ else
 fi
 [ "$needed" = unknown ] && needed=check-fast
 
-if [ "$needed" = check-docs ] || [ "$needed" = "$ran" ] || [ "$ran" = check-fast ]; then
+if [ "$needed" = check-docs ] || [ "$ran" = check-fast ] || { [ "$needed" = "$ran" ] && [ "$needed" != check-commit ]; }; then
   exit 0
+fi
+paths_file=""
+trap '[ -n "$paths_file" ] && rm -f "$paths_file"' EXIT
+if [ "$needed" = check-commit ]; then
+  paths_file="$(mktemp)" || warn "no temporary file for the amended commit's paths"
+  git diff -z --name-only --no-renames "$base" "$new" -- > "$paths_file" || warn "the amended commit's paths cannot be read"
+  export CHECK_COMMIT_PATHS_FILE="$paths_file"
 fi
 # Git exports GIT_DIR and GIT_INDEX_FILE to hooks; the gate's controls run git in throwaway repositories.
 unset $(git rev-parse --local-env-vars)

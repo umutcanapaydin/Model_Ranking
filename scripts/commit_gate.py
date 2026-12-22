@@ -4,12 +4,13 @@ it: which gate a commit needs.
 
 `.githooks/commit-msg` (installed by `make hooks`) runs `HEAD`'s copy of this on the commit's staged paths and
 subject, then runs the `make` target it prints, refusing the commit when that target fails:
-- `check-fast` for a merge, a commit with nothing staged (a reworded amend), and any commit below's two
-  rules leave;
+- `check-fast` for a merge and a commit with nothing staged (a reworded amend);
 - `check-docs` when every staged path is docs-only;
 - `check-red` for a declared red test commit: the subject starts `test:` and says `red` as a word of its own
   (any case; not `red-to-green` or `red-ish`), and at least one staged path is a test (TEST_DIRS). It may
-  carry code beside the test.
+  carry code beside the test;
+- `check-commit` for any other commit (D-264, #660): `check-fast` without the test and Swift legs, then the tests
+  its staged files reach (`scripts/changed_tests.py`), and the whole of `check-fast` when it cannot map one.
 
 Docs-only, exactly: every staged path (added, changed, deleted, or either side of a rename) ends in `.md`, and
 none lies under a code directory (CODE_DIRS). A file under `docs/` that is not Markdown, such as the ledger
@@ -75,7 +76,7 @@ def target(paths: list[str], subject: str = "", merge: bool = False) -> str:
         return "check-docs"
     if declared_red(subject) and any(path.startswith(TEST_DIRS) for path in paths):
         return "check-red"
-    return "check-fast"
+    return "check-commit"
 
 
 def subject_of(message: str, strip: bool = False, comment: str = "#", cut: bool = False) -> str:
