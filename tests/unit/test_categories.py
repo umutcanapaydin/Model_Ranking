@@ -136,7 +136,7 @@ def test_categories_are_data_not_code(monkeypatch: pytest.MonkeyPatch) -> None:
 }
     for spec in CATEGORIES.values():
         assert spec.primary_benchmark and spec.metric and spec.primary_source
-    assert CATEGORIES["agentic-coding"].ranking_effort == "high"
+    assert CATEGORIES["agentic-coding"].ranking_effort is None  # D-265: each model at its best run on the agent board
     with pytest.raises(ValueError, match="unknown task"):
         get_category("photoshop")
 
@@ -468,11 +468,11 @@ def test_every_surface_names_the_source_its_board_arrives_on() -> None:
         "search": "arena_search",
         "search_factuality": "arena_search_factuality",
         "coding": "arena_text_coding",  # D-262 (#653): Arena's coding slice, reported per board by the build
-        "agentic-coding": "datacurve_deepswe",  # D-216 (#265): Datacurve's own dataset, CC BY 4.0
+        "agentic-coding": "arena_agent",  # D-265 (#651): LMArena's agent board, under CC-BY-4.0
         "everyday": "epoch_eci",
         "expert": "epoch_gpqa",
         "mathematics": "epoch_aime",
-        "computer-use": "terminalbench_4",  # D-194 (#265): TB 4.0's leaderboard, Apache-2.0
+        "computer-use": "terminalbench_4_1",  # D-194 (#265), D-263 (#654): TB 4.1.0's leaderboard, Apache-2.0
         "abstract": "arc_agi_2",  # D-194 (#265): ARC Prize's MIT public-evaluation runs
         "web-dev": "arena_webdev",  # #185 (M21-W1): LMArena's own board, under CC-BY-4.0
         # #378 (D-218 clause 1): LMArena's image and video boards, the same dataset and grant

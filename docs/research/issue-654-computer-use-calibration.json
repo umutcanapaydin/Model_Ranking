@@ -1,0 +1,58 @@
+{
+  "issue": "#654",
+  "decision": "D-263",
+  "surface": "computer-use",
+  "source": "terminalbench_4_1",
+  "benchmark": "Terminal-Bench 4.1",
+  "ranked_population": 35,
+  "floor": 47.3,
+  "above_floor": [
+    [
+      "GPT-6.3 Astra",
+      68.18
+    ],
+    [
+      "Claude Fable 5.2",
+      65.76
+    ],
+    [
+      "Gemini 4 Carbon",
+      64.55
+    ],
+    [
+      "GPT-6.2 Astra",
+      62.12
+    ],
+    [
+      "GPT-6.2 Sol",
+      61.52
+    ],
+    [
+      "Gemini 4 Neon",
+      61.21
+    ],
+    [
+      "Kimi K3.1 Pro",
+      59.7
+    ],
+    [
+      "Gemini 4 Hydrogen",
+      56.36
+    ],
+    [
+      "Gemini 4 Argon",
+      55.45
+    ],
+    [
+      "GPT-6.1 Terra",
+      53.33
+    ]
+  ],
+  "stderr": 1.577,
+  "stderr_from": "Terminal-Bench 4.1.0's metrics.accuracy_ci95_half_width / 1.96, the median of its 38 submissions on 2026-12-18",
+  "rule": "close_call = 2 x stderr; value_window ends mid-gap in the first gap wider than close_call past 3 candidates, else at the floor (D-194 clause 4)",
+  "close_call": 3.2,
+  "value_window": 10.0,
+  "candidates": 7,
+  "artifact": "the hosted artifact of release-0841d9c (nightly-hosted run 67) with Terminal-Bench re-read from the repository's 81 submission files on 2026-12-18, the 38 that declare leaderboard 4-1-0 kept"
+}

@@ -162,13 +162,13 @@ def test_a_price_change_on_the_served_models_still_trips_beside_arrivals(tmp_pat
 
 def test_terminal_bench_4_is_the_one_submission_board() -> None:
     assert refresh.submission_surfaces() == ("computer-use",)
-    assert set(refresh.SUBMISSION_BOARDS) == {"terminalbench_4"}
+    assert set(refresh.SUBMISSION_BOARDS) == {"terminalbench_4_1"}
     assert all(reason.strip() for reason in refresh.SUBMISSION_BOARDS.values())
 
 
 def test_a_submission_board_no_surface_ranks_on_fails_closed() -> None:
     with pytest.raises(ValueError, match="nowhere"):
-        refresh.submission_surfaces({"terminalbench_4": "a reason", "no_such_source": "a reason"})
+        refresh.submission_surfaces({"terminalbench_4_1": "a reason", "no_such_source": "a reason"})
     with pytest.raises(ValueError, match="nowhere"):
         refresh.submission_surfaces({})
 
@@ -192,7 +192,7 @@ def test_the_night_publishes_the_arrivals_and_records_them(tmp_path: Path, monke
 
 
 def test_the_night_without_the_submission_board_refuses(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(refresh, "SUBMISSION_BOARDS", {"terminalbench_4": "not this fixture's board"})
+    monkeypatch.setattr(refresh, "SUBMISSION_BOARDS", {"terminalbench_4_1": "not this fixture's board"})
     live = _boards(tmp_path / "advisor.db")
 
     def build(argv: list[str]) -> int:

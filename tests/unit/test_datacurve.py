@@ -50,11 +50,11 @@ def _by_key(rows: list) -> dict[tuple[str, str | None], object]:
 def test_each_leaderboard_row_is_a_row_at_its_pass_at_1_harness_and_stated_effort() -> None:
     """covers REQ-SRC-012 (D-216 clauses 1, 3, 4): 70 configurations, none skipped; the score is Pass@1 in points; a
     row keeps the effort Datacurve states, and the one that states none ran at its default and stands at `high`. The
-    list gathers jobs of several dates and names none per row, so its rows are undated."""
+    list gathers jobs of several dates and names none per row; every row carries its newest job's day (#651, D-265)."""
     rows, skipped = _parse(_live())
     assert (len(rows), skipped) == (70, 0)
     top = _by_key(rows)[("gpt-6-astra", "xhigh")]
-    assert (round(top.score, 2), top.harness, top.run_date, top.source_url) == (74.12, "mini-swe-agent", None, SITE)
+    assert (round(top.score, 2), top.harness, top.run_date, top.source_url) == (74.12, "mini-swe-agent", "2026-09-01", SITE)
     assert (top.benchmark, top.metric, top.source) == ("DeepSWE", "% resolved", "datacurve_deepswe")
     assert _by_key(rows)[("kimi-k2-7-code", "high")].score == pytest.approx(30.53, abs=0.01)
     assert sorted(effort for name, effort in _by_key(rows) if name == "gpt-6-astra") == [

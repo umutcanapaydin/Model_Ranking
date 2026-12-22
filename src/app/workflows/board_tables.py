@@ -18,6 +18,10 @@ ELO_BAND = (0.0, 5000.0)
 IPS_METRIC = "ips"
 AGENT_HARNESS = "arena-agent"
 IPS_BAND = (-1.0, 1.0)
+#: D-265 (#651): an IPS score is stored times 100 ("IPS points"), as DeepSWE's pass@1 is stored as a percentage: the
+#: engine and app 1.1.0 print a score to one decimal, and 0.345 would read `0.3`, three cards apart reading alike.
+#: The band above is checked on the source's own value, before the scale.
+IPS_SCALE = 100.0
 
 #: The Creative Commons licences served data is under, each in the project's `CC-BY-4.0` convention
 #: and with the URI CC BY 4.0 section 3(a)(1)(C) asks a notice to carry (#124).
@@ -79,6 +83,8 @@ CC_BY_SA_4_URL = "https://creativecommons.org/licenses/by-sa/4.0/"
 #: (`app.workflows.public`), as the refresh record drops its last arrival (`app.workflows.refresh`).
 REMOVED_SOURCES: dict[str, str] = {
     "metr_time_horizons": "METR's page reserves all rights and its permission email drew no answer (D-249)",
+    "terminalbench_4": "Terminal-Bench's board that ranked 4.0.0, 4.1.0 and unversioned runs as one order; its 4.1.0 "
+    "runs are `terminalbench_4_1` (D-263)",
 }
 #: #379 (D-219): LiveBench's site. D-250: the client reads the newest release the site serves, so the credit and the
 #: citation name the board, and each row's date names its release.
@@ -164,7 +170,7 @@ CREDITS: dict[str, Credit] = {credit.id: credit for credit in (
            LIVEBENCH_SITE_URL, NO_LICENCE_D215, None),
     Credit("simplebench", "SimpleBench Team", "SimpleBench leaderboard: each model's AVG@5 score", SIMPLEBENCH_SITE_URL,
            NO_LICENCE_D215, None),
-    Credit("terminal_bench", "Terminal-Bench (Harbor)", "Terminal-Bench 4.0 leaderboard submissions",
+    Credit("terminal_bench", "Terminal-Bench (Harbor)", "Terminal-Bench 4.1.0 leaderboard submissions",
            "https://github.com/harbor-framework/terminal-bench", "Apache-2.0",
            "https://github.com/harbor-framework/terminal-bench/blob/main/LICENSE"),
     Credit("helm", "Stanford CRFM HELM and the model makers", "MMLU scores: HELM Lite, and the model makers' "
@@ -220,6 +226,11 @@ class ArenaSlice:
     @property
     def band(self) -> tuple[float, float]:
         return IPS_BAND if self.metric == IPS_METRIC else ELO_BAND
+
+    @property
+    def scale(self) -> float:
+        """What a stored score is the source's value times: IPS points for an agent board (D-265)."""
+        return IPS_SCALE if self.metric == IPS_METRIC else 1.0
 
     @property
     def minimum_rows(self) -> int:

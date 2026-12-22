@@ -8,8 +8,10 @@ harness, stated `reasoning_effort` and Pass@1. It is public, so no token is read
 its numbers are used under D-215, attributed to Datacurve with its link.
 
 A row keeps the effort Datacurve states; a row that states none ran at its model's default and stands at `high`, the
-surface's level (D-194 clause 1), as the leaderboard itself labels Gemini 3.1 Pro's default run. Rows are undated: the
-list gathers jobs of several dates and names none per row.
+surface's level (D-194 clause 1), as the leaderboard itself labels Gemini 3.1 Pro's default run. The list gathers jobs
+of several dates and names none per row; it names its newest job (`latest_job.finished_at`). Every row carries that
+date (#651, D-265): no row ran after it, so it is the board's newest evidence, which D-259 and D-260 judge. A file
+whose newest job carries no readable date leaves the rows undated, as before, never dated by guess.
 
 There is no fallback. On a night the site fails, answers with something that is not the board, or redirects off its
 host, the source fails, and the refresh carries the previous night's rows (D-156), as for every source (the owner's
@@ -18,6 +20,7 @@ ruling of 2026-10-21).
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import math
 import re
@@ -40,6 +43,8 @@ _LEADERBOARD_PATH = re.compile(r"/artifacts/v(\d{1,6}(?:\.\d{1,6}){0,3})/leaderb
 _LEADERBOARD_SOURCE = "deep-swe"
 #: D-216 clause 3: a row that states no effort ran at its model's default and stands at `agentic-coding`'s level.
 DEFAULT_EFFORT = "high"
+#: #651: the newest job's finish time, an ISO 8601 UTC timestamp (`2026-09-01T07:35:13Z`); its day dates the board.
+_JOB_TIME = re.compile(r"(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,6})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)")
 
 
 def leaderboard_url(version: tuple[int, ...]) -> str:
@@ -85,10 +90,11 @@ def parse_datacurve(raw: str, *, source: str = SOURCE_NAME) -> tuple[list[ScoreR
     if not isinstance(entries, list) or not entries:
         msg = f"{source}: the leaderboard holds no rows"
         raise SourceError(msg)
+    board_date = _newest_job_date(board)
     best: dict[tuple[str, str, str], ScoreRow] = {}
     skipped = 0
     for entry in entries:
-        row = _row(entry, source)
+        row = _row(entry, source, board_date)
         if row is None:
             skipped += 1
             continue
@@ -101,7 +107,26 @@ def parse_datacurve(raw: str, *, source: str = SOURCE_NAME) -> tuple[list[ScoreR
     return list(best.values()), skipped
 
 
-def _row(entry: object, source: str) -> ScoreRow | None:
+def _newest_job_date(board: dict[str, Any]) -> str | None:
+    """The day the leaderboard's newest job finished (#651), or `None` when the file names none it can read."""
+    job = board.get("latest_job")
+    finished = job.get("finished_at") if isinstance(job, dict) else None
+    if not isinstance(finished, str) or len(finished) > 40 or not (found := _JOB_TIME.fullmatch(finished)):
+        return None
+    # The whole instant, not its date prefix: a time of day that is no instant (`99:99:99`) dates nothing, the day is
+    # the instant's day in UTC, and a day after today dates nothing either -- a board dated in the future would never
+    # age out of its family (the release Security delta 2026-12-18f's M40).
+    try:
+        finished_at = dt.datetime.fromisoformat(found.group(0).replace("Z", "+00:00"))
+        # An instant whose UTC day leaves the calendar (`0001-01-01T00:00:00+23:59`) overflows: undated, never an
+        # error out of the parser, which would end the whole night's build (the re-verify 2026-12-18f's M41).
+        day = finished_at.astimezone(dt.UTC).date()
+    except (ValueError, OverflowError):
+        return None
+    return day.isoformat() if day <= dt.datetime.now(dt.UTC).date() else None
+
+
+def _row(entry: object, source: str, board_date: str | None = None) -> ScoreRow | None:
     if not isinstance(entry, dict) or entry.get("source") != _LEADERBOARD_SOURCE:
         return None
     model, harness, mean = entry.get("model"), entry.get("harness"), entry.get("pass_at_1")
@@ -119,7 +144,7 @@ def _row(entry: object, source: str) -> ScoreRow | None:
         metric=METRIC,
         score=float(mean) * 100.0,
         harness=harness.strip(),
-        run_date=None,
+        run_date=board_date,
         cost_total=None,
         source=source,
         source_url=SITE_URL,

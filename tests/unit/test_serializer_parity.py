@@ -33,6 +33,7 @@ from app.workflows.rank import export_ranking, read_export_csv
 from app.workflows.recommend import Pick, Recommendation, recommend
 from app.workflows.schema import connect
 
+from .agentic_board import pin_agentic_to_deepswe
 from .coding_board import pin_coding_to_swe_bench
 from .test_api_v1 import _seeded_db
 
@@ -303,7 +304,9 @@ def test_the_csv_cites_exactly_what_the_json_cites_no_more(tmp_path: Path) -> No
     assert tuple(cited) == owed
 
 
-def test_a_present_disclosure_survives_serialization(client: TestClient, tmp_path: Path) -> None:
+def test_a_present_disclosure_survives_serialization(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """A disclosure that EXISTS must arrive — asserted on a non-null value, not on a null one.
 
     Mandatory test for a stay-green fault: deleting `close_call` and `effort_mix_notice` from the
@@ -311,6 +314,7 @@ def test_a_present_disclosure_survives_serialization(client: TestClient, tmp_pat
     also looks like once anything supplies a default. A parity test that only ever sees `None`
     cannot tell "carried" from "dropped".
     """
+    pin_agentic_to_deepswe(monkeypatch)  # D-265: written for DeepSWE, the board agentic-coding ranked on until D-265
     db = tmp_path / "pipeline.db"
     conn = connect(str(db))
     try:

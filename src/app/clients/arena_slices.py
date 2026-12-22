@@ -306,6 +306,7 @@ def parse_arena_slices(
         parsed, bad = score_rows(
             current, source=board.source_name, source_url=source_url, benchmark=board.benchmark,
             value_key=board.value_column, metric=board.metric, harness=board.harness, band=board.band,
+            scale=board.scale,
         )
         rows[board.source_name] = parsed
         refused[board.source_name] = bad + len(entries) - len(current)

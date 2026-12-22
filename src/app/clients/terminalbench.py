@@ -1,4 +1,4 @@
-"""Terminal-Bench 4.0 from its leaderboard repository: client + parser (REQ-SRC-012, D-194).
+"""Terminal-Bench 4.1 from its leaderboard repository: client + parser (REQ-SRC-012, D-194, D-263).
 
 TB 4.0's official leaderboard is defined and kept in `harbor-framework/terminal-bench` (Apache-2.0):
 `leaderboard/leaderboard.yaml` names the board, and each submission is one JSON file under
@@ -12,6 +12,10 @@ update"), so rebuilding the board from them would serve scores its maintainers w
 The client lists the directory through GitHub's contents API and reads each file from the repository's
 own raw path; a listing that points anywhere else is refused (#25's rule for every hop). It hands the
 parser one JSON list of `{"file", "body"}`, so the build's one-string `RawSource` holds.
+
+D-263 (#654): the directory holds runs of two versions, scored on different task sets, and runs that name none (the
+repository's default board is `4-0-0`). The parser keeps the files that declare `"leaderboard": "4-1-0"`, a board of
+their own (`terminalbench_4_1`), and skips and counts the rest.
 """
 
 from __future__ import annotations
@@ -24,8 +28,10 @@ from typing import Any, TypeGuard
 from app.clients.protocols import SourceError, fetch_bounded
 from app.workflows.schema import EFFORT_LEVELS, ScoreRow
 
-SOURCE_NAME = "terminalbench_4"
-BENCHMARK = "Terminal-Bench 4.0"
+SOURCE_NAME = "terminalbench_4_1"
+BENCHMARK = "Terminal-Bench 4.1"
+#: D-263: the one version this board ranks, as a submission file declares it.
+LEADERBOARD = "4-1-0"
 METRIC = "% resolved"
 REPOSITORY = "https://github.com/harbor-framework/terminal-bench"
 LISTING_URL = "https://api.github.com/repos/harbor-framework/terminal-bench/contents/leaderboard/submissions"
@@ -134,7 +140,8 @@ def parse_terminalbench_4(raw: str, *, source: str = SOURCE_NAME, source_url: st
     """Parse the client's list of submission files; returns (rows, skipped).
 
     One row per model, agent and effort, the better accuracy kept; a file that is not a submission is
-    skipped and counted, as is one whose effort the schema does not hold.
+    skipped and counted, as is one whose effort the schema does not hold, and one that does not declare
+    `LEADERBOARD` (D-263).
     """
     try:
         entries: Any = json.loads(raw)
@@ -152,7 +159,8 @@ def parse_terminalbench_4(raw: str, *, source: str = SOURCE_NAME, source_url: st
             submission = json.loads(body) if isinstance(body, str) else None
         except (ValueError, RecursionError):  # #411
             submission = None
-        row = _row(submission, source=source, source_url=source_url)
+        version = submission.get("leaderboard") if isinstance(submission, dict) else None
+        row = _row(submission, source=source, source_url=source_url) if version == LEADERBOARD else None
         if row is None:
             skipped += 1
             continue

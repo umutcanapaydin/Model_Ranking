@@ -116,8 +116,10 @@ def test_a_surface_whose_only_source_is_left_out_says_it_has_no_evidence(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, planted: None
 ) -> None:
     """D-121's path, not a new one: the surface answers that it has no evidence, and never a 500. D-185's
-    table never named `datacurve_deepswe` (D-216 built it under CC BY 4.0), so it is planted here too."""
+    table names neither board `agentic-coding` ranks on (D-265: Arena's agent board, DeepSWE before it), so both
+    are planted here."""
     monkeypatch.setitem(public.LEFT_OUT, "datacurve_deepswe", "planted for the test")
+    monkeypatch.setitem(public.LEFT_OUT, "arena_agent", "planted for the test")
     built, served = tmp_path / "built.db", tmp_path / "public.db"
     _seeded_db(built)
     public.derive(built, served)

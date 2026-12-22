@@ -375,7 +375,7 @@ def parse_arena(
 def score_rows(
     entries: list[dict[str, Any]], *, source: str, source_url: str, benchmark: str,
     value_key: str = "rating", metric: str = METRIC, harness: str = HARNESS,
-    band: tuple[float, float] = ELO_BAND,
+    band: tuple[float, float] = ELO_BAND, scale: float = 1.0,
 ) -> tuple[list[ScoreRow], int]:
     """One board's records as score rows; returns (rows, refused).
 
@@ -383,7 +383,8 @@ def score_rows(
     boards (M17-W3), so every board of this dataset is held to the same rules: a malformed or
     out-of-band value is refused and counted, and a duplicate name keeps its best value and counts
     the other. The value's column, metric, harness and band are the board's: an Elo board reads
-    `rating` in `ELO_BAND`, an Agent Arena board reads `score` (IPS) in `IPS_BAND`.
+    `rating` in `ELO_BAND`, an Agent Arena board reads `score` (IPS) in `IPS_BAND` and stores it times `scale`
+    (`IPS_SCALE`, D-265): the band is the source's, checked before the scale.
     """
     best: dict[str, ScoreRow] = {}
     skipped = 0
@@ -409,7 +410,7 @@ def score_rows(
             raw_name=name,
             benchmark=benchmark,
             metric=metric,
-            score=float(rating),
+            score=float(rating) * scale,
             harness=harness,
             run_date=str(pub)[:10] if isinstance(pub, str) and pub else None,
             cost_total=None,
