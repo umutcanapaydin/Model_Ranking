@@ -71,6 +71,20 @@ struct RoutingOutcome: Equatable {
 /// `tests/unit/test_router_hints.py` therefore fails when the engine serves a category this table
 /// does not describe. The list cannot silently fall behind; it can only be behind loudly.
 enum CategoryHints {
+    /// D-267: what the on-device model reads for one served surface. Where the engine does not list `web-dev`
+    /// (its family is `coding`'s), `coding` also names the website work, so a website question lands on the
+    /// list `web-dev` repeated rather than on `agentic-coding` or `text_to_image` (measured on the golden set).
+    static func description(_ id: String, within known: [String]) -> String? {
+        guard let hint = byID[id] else { return nil }
+        guard id == "coding", !known.contains("web-dev"), let web = byID["web-dev"] else { return hint }
+        return hint + "; also " + web
+    }
+
+    /// The served surfaces as the model's instructions list them, one line each.
+    static func surfaceLines(for known: [String]) -> String {
+        known.compactMap { id in description(id, within: known).map { "- \(id): \($0)" } }.joined(separator: "\n")
+    }
+
     /// MEASURED, not written by taste. The first set scored 3 of 8 on a probe of real questions
     /// because several hints described the same thing in different words; this set scores 7 of 8
     /// against the same probe. `docs/reviews/m10-router-calibration.md` records the runs.
@@ -1223,8 +1237,7 @@ struct ModelRouter: QuestionRouter {
             measure the question tells the reader we measured something we did not.
 
             Surfaces:
-            \(known.compactMap { id in CategoryHints.byID[id].map { "- \(id): \($0)" } }
-                .joined(separator: "\n"))
+            \(CategoryHints.surfaceLines(for: known))
 
             A question about code, such as an error, a failing test, a library, a language or a \
             script, is coding, even when it mentions a website, a file, a log or a PDF. Summarising, \
