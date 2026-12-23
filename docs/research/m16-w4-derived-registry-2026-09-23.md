@@ -1,10 +1,3 @@
----
-record_type: register
-id: m16-w4-derived-registry-2026-09-23
-status: ratified
-process_version: v6.0
-date: 2026-09-23
----
 # M16-W4 — what the derived registry changes (D-157), measured
 
 **Measured 2026-09-23**, re-measured after the review's BLOCKING-1 fix

@@ -1,10 +1,3 @@
----
-record_type: review
-id: issue-378-media-calibration
-status: ratified
-process_version: v5.0
-date: 2026-10-21
----
 # #378 — how the five image and video surfaces' thresholds were derived
 
 **Cited by `src/app/workflows/categories.py`** (`_MEDIA_CLOSE_CALL`). D-218 clause 1 opens LMArena's

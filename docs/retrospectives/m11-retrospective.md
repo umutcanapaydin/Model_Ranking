@@ -1,9 +1,3 @@
----
-record_type: retrospective
-id: m11-retrospective
-status: ratified
-date: 2026-08-23
----
 # M11 Retrospective — the milestone that answered its own question and then met a user
 
 ## The carried question, answered

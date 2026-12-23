@@ -1,9 +1,3 @@
----
-record_type: review
-id: m10-router-calibration
-status: ratified
-date: 2026-08-22
----
 # Router calibration — M10-W1, measured rather than written by taste
 
 > **The first version of the router did not work at all, and only a probe showed it.** Every

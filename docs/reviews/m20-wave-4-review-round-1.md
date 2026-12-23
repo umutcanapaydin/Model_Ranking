@@ -1,11 +1,3 @@
----
-record_type: review
-id: m20-wave-4-review-round-1
-status: ratified
-seat: independent
-process_version: v6.6
-date: 2026-10-08
----
 # M20 Wave 4 Code Review (the combined list is the answer, #212, #208, #199)
 
 **Reviewer:** Code-Reviewer subagent (fresh eyes; did not author the wave)

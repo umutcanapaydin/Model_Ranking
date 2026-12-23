@@ -1,10 +1,3 @@
----
-record_type: register
-id: m19-w4-question-reading-probe
-status: draft
-process_version: v6.6
-date: 2026-10-07
----
 # M19-W4: reading the question, a second round, measured (#66, #113)
 
 **Measured 2026-10-07** on the owner's Mac, where Apple Intelligence runs, through

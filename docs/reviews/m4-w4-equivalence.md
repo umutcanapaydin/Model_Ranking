@@ -1,9 +1,3 @@
----
-record_type: register
-id: m4-w4-equivalence
-status: ratified
-date: 2026-08-15
----
 # M4-W4 — Rounding, the $4.99 row, and the sentence the product exists to say
 
 ## 1. What the wave was asked for, and what the data said back

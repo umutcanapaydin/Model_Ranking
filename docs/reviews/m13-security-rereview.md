@@ -1,10 +1,3 @@
----
-record_type: review
-id: m13-security-rereview
-status: ratified
-seat: independent
-date: 2026-09-15
----
 # M13 Stage 4.0 Security Re-review - the fix round, verified by running the same reproductions
 
 > **Same independent seat as `docs/reviews/m13-security-review.md`.** I wrote none of the fix.

@@ -1,10 +1,3 @@
----
-record_type: review
-id: m13-wave-3-rereview-2
-status: ratified
-seat: independent
-date: 2026-09-15
----
 # M13-W3 — Code-Reviewer seat, confirmation pass on the re-review's open items
 
 **How this record was produced.** This is the same independent seat that wrote

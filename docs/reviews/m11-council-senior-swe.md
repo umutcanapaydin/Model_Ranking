@@ -1,10 +1,3 @@
----
-record_type: review
-id: m11-council-senior-swe
-status: ratified
-seat: independent
-date: 2026-08-24
----
 # M11 Council — Senior Software Developer seat
 
 > **Not a correctness review.** Eleven milestones of review seats have covered whether this is right,

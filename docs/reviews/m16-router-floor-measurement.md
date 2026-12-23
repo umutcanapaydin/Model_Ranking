@@ -1,10 +1,3 @@
----
-record_type: review
-id: m16-router-floor-measurement
-status: ratified
-seat: author
-date: 2026-09-22
----
 # M16-W1 — the router's floor, re-measured under D-147, and what actually moved
 
 **Owed by W-118** (M15-W3 independent review, MAJOR-1): D-147 changed how a surface scores a

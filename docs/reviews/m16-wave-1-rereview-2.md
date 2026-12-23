@@ -1,11 +1,3 @@
----
-record_type: review
-id: m16-wave-1-rereview-2
-status: ratified
-seat: independent
-process_version: v5.0
-date: 2026-09-22
----
 # M16-W1 — independent second re-review (round-3 fixes)
 
 **Seat:** independent (Code-Reviewer + Tester; wrote none of this code). **Subject:** the author's

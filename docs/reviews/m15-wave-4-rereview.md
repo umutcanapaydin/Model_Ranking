@@ -1,11 +1,3 @@
----
-record_type: review
-id: m15-wave-4-rereview
-status: ratified
-seat: independent
-date: 2026-09-22
----
-
 # M15-W4 fix round: independent re-review (Code-Reviewer + Tester)
 
 **Scope:** only the uncommitted fix round on top of `8640202`. That means the D-126 egress gate in

@@ -1,10 +1,3 @@
----
-record_type: review
-id: m15-router-recalibration
-status: draft
-process_version: v5.0
-date: 2026-09-22
----
 # M15-W3 — the router probe W-115 owed, and why the wording tier now reads examples
 
 **Cited by `ios/ModelRanking/Engine/Router.swift` (`CategoryHints.examples`) and D-147.** Written by

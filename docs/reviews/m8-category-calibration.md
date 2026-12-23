@@ -1,9 +1,3 @@
----
-record_type: register
-id: m8-category-calibration
-status: ratified
-date: 2026-08-19
----
 # Threshold calibration for D-127's categories
 
 **Why this record exists.** Each category ranks on its own scale and needs its own quality floor,

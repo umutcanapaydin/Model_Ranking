@@ -1,9 +1,3 @@
----
-record_type: review
-id: m14-category-calibration
-status: ratified
-date: 2026-09-20
----
 # Threshold calibration for `document` and `factuality` (M14-W2)
 
 Measured on the artifact built 2026-09-18 and published by the refresh (`advisor.db`), with

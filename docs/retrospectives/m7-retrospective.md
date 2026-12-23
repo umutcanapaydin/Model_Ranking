@@ -1,9 +1,3 @@
----
-record_type: retrospective
-id: m7-retrospective
-status: draft
-date: 2026-08-18
----
 # M7 Retrospective (G.12 — fifth retrospective; answers M6's carried question)
 
 Date: 2026-08-18 · Scope: M7 (W1–W4 + closure, `9f4471d..HEAD`) · Author: the lead agent, which

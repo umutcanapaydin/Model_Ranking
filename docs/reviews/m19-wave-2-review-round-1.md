@@ -1,11 +1,3 @@
----
-record_type: review
-id: m19-wave-2-review-round-1
-status: ratified
-seat: independent
-process_version: v6.6
-date: 2026-10-06
----
 # M19-W2 Code Review: the phone's promises, held by what the code does
 
 **Reviewer:** Code-Reviewer subagent, fresh eyes. I wrote none of this wave's code, tests or records.

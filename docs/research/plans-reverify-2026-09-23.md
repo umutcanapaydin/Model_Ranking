@@ -1,10 +1,3 @@
----
-record_type: register
-id: plans-reverify-2026-09-23
-status: ratified
-process_version: v6.0
-date: 2026-09-23
----
 # Plan and roster re-verification, 2026-09-23 -- what changed and what it moves
 
 **Why now.** Every row of `data/plans.yaml` and `data/rosters.yaml` was verified on 2026-08-15, and

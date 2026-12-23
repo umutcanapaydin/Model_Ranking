@@ -1,9 +1,3 @@
----
-record_type: register
-id: coverage-by-req
-status: ratified
-date: 2026-08-18
----
 # REQ-ID coverage trace — M9 Quality Gate (Stage 4.1)
 
 > **Read as of M9.** Rows naming the launchd refresher (`deploy/com.hcs.modelranking.refresh.plist`,

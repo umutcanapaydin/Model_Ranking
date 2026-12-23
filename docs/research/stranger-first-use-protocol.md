@@ -1,10 +1,3 @@
----
-record_type: design
-id: stranger-first-use-protocol
-status: draft
-process_version: v6.6
-date: 2026-10-04
----
 # A stranger's first use: the protocol (#91, W-123)
 
 **Why.** Every question the router has been tuned and measured on was written by the project: by

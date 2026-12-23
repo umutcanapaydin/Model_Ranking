@@ -1,11 +1,3 @@
----
-record_type: review
-id: m19-release-security-reread
-status: ratified
-seat: independent
-process_version: v6.6
-date: 2026-10-07
----
 # M19 release: the short security re-read before the deploy (S12)
 
 > **Independent seat.** The M19 closure and Stage 5.1 security review

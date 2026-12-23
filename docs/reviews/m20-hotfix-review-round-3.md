@@ -1,11 +1,3 @@
----
-record_type: review
-id: m20-hotfix-review-round-3
-status: ratified
-seat: independent
-process_version: v6.6
-date: 2026-10-08
----
 # M20 hotfix Code Review, round 3 (D-186, D-187)
 
 **Reviewer:** Code-Reviewer subagent (fresh eyes; did not author the hotfix and was neither earlier reviewer)

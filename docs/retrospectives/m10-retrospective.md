@@ -1,9 +1,3 @@
----
-record_type: retrospective
-id: m10-retrospective
-status: draft
-date: 2026-08-22
----
 # M10 Retrospective — the milestone that got its own carried question answered against it
 
 ## The carried question, answered

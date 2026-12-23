@@ -1,11 +1,3 @@
----
-record_type: review
-id: m19-wave-5-review-round-1
-status: ratified
-seat: independent
-process_version: v6.6
-date: 2026-10-07
----
 # M19-W5 Code Review: a first release, the engine hosted and the app on TestFlight
 
 **Reviewer:** Code-Reviewer subagent, fresh eyes. I wrote none of this wave's code, tests or records.

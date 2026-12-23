@@ -1,11 +1,3 @@
----
-record_type: review
-id: issue-260-credits-review-round-2
-status: ratified
-seat: independent
-process_version: v6.6
-date: 2026-10-12
----
 # #260 review, round 2: the Credits screen, after round 1's fixes
 
 **Reviewer:** independent Code-Reviewer seat, round 2. I wrote none of the change and did not do round 1. Author and reviewer family: Claude / Claude (fallback: no second family in this lane). Policy was read from `.claude/agents/Code-Reviewer.md` and `.agents/rules/practices.md`, and the range touches neither. I read round 1 and its Dispositions table, then the whole range's diff, then each fix against the code it touches.

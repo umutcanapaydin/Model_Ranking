@@ -1,11 +1,3 @@
----
-record_type: review
-id: m19-wave-4-review-round-4
-status: ratified
-seat: independent
-process_version: v6.6
-date: 2026-10-07
----
 # Wave 4 Code Review (m19), round 4: reading the question, a second round
 
 **Reviewer:** Code-Reviewer subagent, a new seat with fresh eyes. I wrote none of this wave's code,

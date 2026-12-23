@@ -1,9 +1,3 @@
----
-record_type: ratification
-id: m3-elo-calibration
-status: ratified
-date: 2026-08-15
----
 # REQ-CAL-001 — Assistant-category Elo threshold recalibration (M3 closure)
 
 **Why this existed:** M2 shipped the assistant thresholds as a FIRST CALIBRATION and said so —

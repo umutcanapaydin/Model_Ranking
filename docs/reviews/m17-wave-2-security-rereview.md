@@ -1,12 +1,3 @@
----
-record_type: review
-id: m17-wave-2-security-rereview
-status: ratified
-seat: independent
-process_version: v6.6
-date: 2026-09-24
----
-
 # M17-W2 security re-review: the fix of the slice parser's security look (#22, D-164)
 
 **Independent:** yes. I wrote none of the code under review, and I did not write the first security

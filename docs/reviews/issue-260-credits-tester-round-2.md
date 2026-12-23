@@ -1,11 +1,3 @@
----
-record_type: review
-id: issue-260-credits-tester-round-2
-status: ratified
-seat: independent
-process_version: v6.6
-date: 2026-10-12
----
 # #260 Tester review, round 2: the Credits screen (D-193)
 
 **Tester:** independent Tester seat, round 2. I wrote none of this change, and I did neither the first Tester round nor either code review. I read policy from `.claude/agents/Tester.md` and `.agents/rules/practices.md`; the range touches neither.

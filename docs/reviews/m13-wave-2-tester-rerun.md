@@ -1,10 +1,3 @@
----
-record_type: review
-id: m13-wave-2-tester-rerun
-status: ratified
-seat: independent
-date: 2026-09-15
----
 # M13-W2 — Tester seat, re-run against the post-fix tree (V3C-72)
 
 **Reviewer:** the same independent Tester seat as `m13-wave-2-tester.md`. It authored none of the wave's code, and none of the post-fix changes.

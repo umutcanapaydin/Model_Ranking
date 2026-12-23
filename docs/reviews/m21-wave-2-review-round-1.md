@@ -1,11 +1,3 @@
----
-record_type: review
-id: m21-wave-2-review-round-1
-status: ratified
-seat: independent
-process_version: v6.6
-date: 2026-10-09
----
 # M21 Wave 2 Code Review (reading what is not a search: #194, #218, #222, #186, #180, #193, #199, #226; #66 carried)
 
 **Reviewer:** Code-Reviewer subagent (fresh eyes; did not author the wave). Author and reviewer family:

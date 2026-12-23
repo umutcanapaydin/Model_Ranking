@@ -1,10 +1,3 @@
----
-record_type: review
-id: m13-wave-3-rereview
-status: ratified
-seat: independent
-date: 2026-09-15
----
 # M13-W3 — Code-Reviewer seat, re-review of the fixes
 
 **How this record was produced.** This is the same independent seat that wrote

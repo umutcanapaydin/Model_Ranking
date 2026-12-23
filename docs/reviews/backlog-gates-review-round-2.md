@@ -1,11 +1,3 @@
----
-record_type: review
-id: backlog-gates-review-round-2
-status: ratified
-seat: independent
-process_version: v6.6
-date: 2026-10-14
----
 # Independent review, round 2: the gates and licences wave (#253, #247, #246, #244, #261, D-197)
 
 **Reviewer:** Code-Reviewer subagent (fresh eyes; did not author any commit in the range)

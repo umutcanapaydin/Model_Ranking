@@ -1,10 +1,3 @@
----
-record_type: register
-id: m21-w2-reading-probe
-status: draft
-process_version: v6.6
-date: 2026-10-09
----
 # M21-W2: reading what is not a search, measured on M20-W5's held-out set (#66, #222, #194, #218)
 
 **Measured 2026-10-09** on the owner's Mac, where Apple Intelligence runs, through

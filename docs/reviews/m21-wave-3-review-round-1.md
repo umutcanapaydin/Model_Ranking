@@ -1,11 +1,3 @@
----
-record_type: review
-id: m21-wave-3-review-round-1
-status: ratified
-seat: independent
-process_version: v6.6
-date: 2026-10-09
----
 # M21 Wave 3 Code Review (the phone's promises, held further: #223, #219, #220, #168 to #175, #188, #132, #85)
 
 **Reviewer:** Code-Reviewer subagent (fresh eyes; did not author the wave). Author and reviewer family:

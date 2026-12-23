@@ -1,11 +1,3 @@
----
-record_type: review
-id: devflow-v7.1-upgrade-rereview
-status: draft
-process_version: v7.1
-date: 2026-10-15
-seat: independent
----
 # DevFlow v6.6 -> v7.1 upgrade (D-199): independent Code-Reviewer seat, round 2
 
 **Independent:** yes

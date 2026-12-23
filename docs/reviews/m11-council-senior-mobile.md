@@ -1,11 +1,3 @@
----
-record_type: review
-id: m11-council-senior-mobile
-status: ratified
-seat: independent
-date: 2026-08-24
----
-
 # M11 council — Senior Mobile Developer
 
 > Seat added by the owner on 2026-08-24. Policy read from the protected base ref

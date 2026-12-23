@@ -1,10 +1,3 @@
----
-record_type: register
-id: model-ranking-decisions
-status: ratified
-process_version: v7.3.1
-date: 2026-08-11
----
 # Decisions
 
 > ADR-lite log. Pre-seeded with universal decisions (D-001..D-007) from EF-AI Phase-1 + v2.0 consortium.

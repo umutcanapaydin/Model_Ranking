@@ -1,9 +1,3 @@
----
-record_type: retrospective
-id: m15-retrospective
-status: draft
-date: 2026-09-22
----
 # M15 Retrospective — the numbers held; the lists and the counts around them did not
 
 ## The carried question, answered

@@ -1,11 +1,3 @@
----
-record_type: review
-id: m20-wave-3-review-round-1
-status: ratified
-seat: independent
-process_version: v6.6
-date: 2026-10-08
----
 # M20 Wave 3 Code Review (the question picks its family, #211)
 
 **Reviewer:** Code-Reviewer subagent (fresh eyes; did not author the wave)

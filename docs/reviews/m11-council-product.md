@@ -1,10 +1,3 @@
----
-record_type: review
-id: m11-council-product
-status: ratified
-seat: independent
-date: 2026-08-24
----
 # M11 Council — Product & Delivery seat
 
 **Seat:** independent. This seat wrote none of the code under review. Policy was read from the

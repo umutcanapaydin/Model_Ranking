@@ -1,10 +1,3 @@
----
-record_type: plan
-id: issue-61-plan
-status: draft
-process_version: v6.6
-date: 2026-09-26
----
 # Issue 61 — restore combination with independent ordering proof
 
 Owner direction (translated, 2026-09-26): make the tests green before proceeding to the next stage.

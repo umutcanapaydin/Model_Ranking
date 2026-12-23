@@ -1,10 +1,3 @@
----
-record_type: review
-id: issue-265-agentic-coding-calibration
-status: candidate
-process_version: v7.2
-date: 2026-10-21
----
 # #265 — how `agentic-coding`'s thresholds were derived on Datacurve's own DeepSWE leaderboard (D-216)
 
 **Cited by `src/app/workflows/categories.py`.** D-216 moves `agentic-coding` from Epoch's copy of the DeepSWE board

@@ -1,10 +1,3 @@
----
-record_type: field-findings
-id: devflow-v6-field-findings-2026-09-23
-status: draft
-process_version: v6.0
-date: 2026-09-23
----
 # DevFlow v6.0 — field findings from its first installation (model_ranking)
 
 **For the DevFlow developer agent.** Defects in DevFlow's own machinery, found while installing v6.0

@@ -1,11 +1,3 @@
----
-record_type: review
-id: m21-wave-1-review-round-1
-status: ratified
-seat: independent
-process_version: v6.6
-date: 2026-10-09
----
 # M21 Wave 1 Code Review (the data a reader sees)
 
 **Reviewer:** Code-Reviewer subagent (fresh eyes; did not author the wave)

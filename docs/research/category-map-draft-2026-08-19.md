@@ -1,9 +1,3 @@
----
-record_type: register
-id: category-map-draft-2026-08-19
-status: draft
-date: 2026-08-19
----
 # Category map — draft for the owner to cut
 
 **What this is.** A proposal mapping the evidence we can actually keep fresh onto questions people

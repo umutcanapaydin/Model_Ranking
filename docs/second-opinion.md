@@ -1,9 +1,3 @@
----
-record_type: register
-id: second-opinion
-status: draft
-date: 2026-09-05
----
 # Second opinion — every open question, stated so a stranger can answer it
 
 **What this file is.** The owner asked for every question the lead agent would put to him, written

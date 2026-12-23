@@ -1,9 +1,3 @@
----
-record_type: handover
-id: handover-m13-start
-status: draft
-date: 2026-09-05
----
 # HANDOVER — M13 start
 
 **Written for the agent that picks this up next, human or otherwise.** It assumes you know nothing

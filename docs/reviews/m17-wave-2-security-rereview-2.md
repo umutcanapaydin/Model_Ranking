@@ -1,12 +1,3 @@
----
-record_type: review
-id: m17-wave-2-security-rereview-2
-status: ratified
-seat: independent
-process_version: v6.6
-date: 2026-09-24
----
-
 # M17-W2 second security re-review: the slice file read in a child process (D-165, #22)
 
 **Independent:** yes. I wrote none of the code under review. I did not write the first security look

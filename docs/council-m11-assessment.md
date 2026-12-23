@@ -1,9 +1,3 @@
----
-record_type: council
-id: council-m11-assessment
-status: draft
-date: 2026-08-24
----
 # Council — situation assessment after M11
 
 > **Convened by the owner on 2026-08-24**, immediately after M11 was ratified, with two new chairs

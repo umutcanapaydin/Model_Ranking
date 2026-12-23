@@ -1,9 +1,3 @@
----
-record_type: handover
-id: handover-ui-refresh-2026-09-22
-status: draft
-date: 2026-09-22
----
 # UI refresh continuation — 2026-09-22
 
 The owner authorized continuing after quota interruptions and improving the iOS interface.

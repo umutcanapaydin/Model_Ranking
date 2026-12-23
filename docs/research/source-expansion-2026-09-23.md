@@ -1,10 +1,3 @@
----
-record_type: register
-id: source-expansion-2026-09-23
-status: ratified
-process_version: v6.0
-date: 2026-09-23
----
 # More data, fresher data: a survey of sources for combining benchmarks
 
 **The question.** The owner wants data that is both **current** and **plentiful**, because nobody

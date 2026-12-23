@@ -1,12 +1,3 @@
----
-record_type: review
-id: m17-wave-2-security-rereview-3
-status: ratified
-seat: independent
-process_version: v6.6
-date: 2026-09-24
----
-
 # M17-W2 third security re-review: the reader's answer, bounded (D-165 clause 4, #22)
 
 **Independent:** yes. I wrote none of the code under review and none of the earlier reviews

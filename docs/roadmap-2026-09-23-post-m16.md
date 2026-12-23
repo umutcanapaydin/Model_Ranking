@@ -1,10 +1,3 @@
----
-record_type: register
-id: roadmap-2026-09-23-post-m16
-status: ratified
-process_version: v6.0
-date: 2026-09-23
----
 # Roadmap snapshot — after M16 (2026-09-23)
 
 A snapshot, never edited after it is written (seed I.1).

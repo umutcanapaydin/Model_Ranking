@@ -1,10 +1,3 @@
----
-record_type: review
-id: issue-379-new-boards-calibration
-status: candidate
-process_version: v7.2
-date: 2026-10-22
----
 # #379 — the new boards measured: how many names link, and how `long-tasks`' thresholds were derived (D-219)
 
 **Cited by `src/app/workflows/categories.py`.** D-219 serves four of #379's ten boards. For each, this note records the

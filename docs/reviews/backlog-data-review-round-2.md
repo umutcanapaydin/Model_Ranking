@@ -1,11 +1,3 @@
----
-record_type: review
-id: backlog-data-review-round-2
-status: ratified
-seat: independent
-process_version: v6.6
-date: 2026-10-13
----
 # Independent review, round 2: the backlog data wave (#232, #234, #235, #262, #264, #266)
 
 **Reviewer:** Code-Reviewer subagent (fresh eyes; did not author any commit in the range)

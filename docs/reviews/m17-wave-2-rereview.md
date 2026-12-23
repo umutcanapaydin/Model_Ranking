@@ -1,11 +1,3 @@
----
-record_type: review
-id: m17-wave-2-rereview
-status: ratified
-seat: independent
-process_version: v6.6
-date: 2026-09-24
----
 # M17-W2 fix round -- independent re-review (commits 78db5e0..b4e41f2)
 
 **Reviewer:** Code-Reviewer seat, fresh eyes. I wrote none of this wave's code, none of the fix round,

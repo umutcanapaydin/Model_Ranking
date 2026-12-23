@@ -1,10 +1,3 @@
----
-record_type: register
-id: m16-w3-floor-table-2026-09-23
-status: ratified
-process_version: v6.0
-date: 2026-09-23
----
 # M16-W3 — every floor under D-148, and what it would change
 
 **Measured on the served artifact** (`advisor.db`, published 2026-09-22T11:33Z) with
