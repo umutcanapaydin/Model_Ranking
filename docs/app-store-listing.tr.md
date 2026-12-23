@@ -1,13 +1,21 @@
-# App Store listing, Turkish — Model Ranking 1.1.0
+# App Store listing, Turkish — Model Ranking 1.2.0
 
 The Turkish (Türkçe) localisation of the listing fields in `docs/app-store-listing.md` (D-252 clause 3). In App
-Store Connect, add the localisation **Turkish** to the 1.1.0 version and paste each field. Every answer that is
+Store Connect, paste each field into the 1.2.0 version's **Turkish** localisation (added for 1.1.0). Every answer that is
 not text (categories, age rating, privacy, export compliance, App Review) is the English file's, and is set once.
 
 | Field | Value |
 |---|---|
 | Name (30) | `Model Ranking` |
 | Subtitle (30) | `Yapay zeka modelleri, kanıtla` |
+
+**What's New (4,000):**
+
+```
+• Bütçeni soruna yaz, örneğin "kodlama için ucuz bir model"; liste yalnızca bütçene uyan modelleri göstersin. Tek dokunuşla tüm fiyatlar geri gelir.
+• Her işe tek liste: Web geliştirme ve Bilgisayar kullanma, Kod yazma ve Kendi başına kod yazma ile aynı listeyi gösteriyordu; artık onların içinde.
+• Güncel veriler ve küçük düzeltmeler.
+```
 
 **Promotional text (170):**
 
@@ -23,8 +31,8 @@ Kod yazmak için en iyi yapay zeka modeli hangisi? Bir belgeyi okumak için? Mat
 Model Ranking bu soruları görüşle değil kanıtla cevaplar. Sorunu kendi kelimelerinle yaz. Uygulama hangi işi kastettiğini anlar ve o iş için, yalnızca yayımlanmış ölçüm sonuçlarından ve yayımlanmış fiyatlardan kurulmuş bir sıralama gösterir.
 
 NELER SUNAR
-• Sorduğun iş için bir sıralama: kod yazma, ajanla kod yazma, bilgisayar kullanma, matematik, uzmanlık soruları, günlük sohbet, belgeler, doğru bilgi, arama, görsel anlama, görsel ve video üretimi, web geliştirme ve bulmacalar.
-• Bütçe filtresi: harcamak istediğin tutara hangi modellerin uyduğunu gör; fiyatlar milyon token başına.
+• Sorduğun iş için bir sıralama: kod yazma (web siteleri de), ajanla kod yazma, matematik, uzmanlık soruları, günlük sohbet, belgeler, doğru bilgi, arama, görsel anlama, görsel ve video üretimi ve bulmacalar.
+• Sorundan bütçen: ucuz bir model iste ya da milyon token başına bir fiyat yaz; liste yalnızca bütçene uyan modelleri gösterir.
 • Dürüst belirsizlik: iki model hata payı içindeyse uygulama bunu söyler. Kanıt eskiyse, eksikse ya da karışıksa bunu da gizlemez, söyler.
 • Her sayının kaynağı: her liste dayandığı ölçümü söyler, Kaynaklar ekranı da her yayıncıyı listeler.
 
