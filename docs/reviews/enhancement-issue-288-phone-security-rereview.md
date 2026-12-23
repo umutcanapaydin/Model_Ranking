@@ -1,11 +1,3 @@
----
-record_type: review
-id: enhancement-issue-288-phone-security-rereview
-status: draft
-seat: independent
-process_version: v7.1
-date: 2026-10-16
----
 # Security Re-review: enhancement #288, the fixes to round 1 (draft PR #296)
 
 **Reviewer:** Security-Reviewer subagent (`.claude/agents/Security-Reviewer.md`, read from `main`), the same

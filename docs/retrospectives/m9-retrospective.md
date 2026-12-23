@@ -1,9 +1,3 @@
----
-record_type: retrospective
-id: m9-retrospective
-status: ratified
-date: 2026-08-22
----
 # M9 Retrospective — the milestone where the product started keeping itself current
 
 ## The carried question, answered

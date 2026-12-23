@@ -12,9 +12,8 @@ this check asks, and an LLM-hallucinated dependency reaches the manifest before 
 virtualenv -- so listing the installed set verifies nothing.
 
 OFFLINE IS NOT PASS. If PyPI cannot be reached the check exits non-zero and says so. A supply-chain
-control that reports clean because it could not run is a false pass. One exception, recorded: on a
-stack other than python, outside CI, an outage passes with a WARN and a skip row in the ledger, because
-the leg grades only DevFlow's own tooling there (`scripts/net_cache.py`, outage; #51).
+control that reports clean because it could not run is a false pass. (v7's outage pass for another stack,
+which wrote a ledger row, went with DevFlow v8.0; this is a python project, where it never applied.)
 
 ASKED COMPRESSED (#72). The answer is asked for gzipped: the macOS sandbox's proxy cut ruff's 6.2 MB JSON
 short, which is 1.1 MB compressed. A truncated stream does not decompress, and reads as unreachable.
@@ -30,9 +29,6 @@ import re
 import sys
 import urllib.error
 import urllib.request
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import net_cache  # what an outage is, and its ledger row (#51)
 
 MIN_AGE_DAYS = 90
 TIMEOUT = 6
@@ -94,7 +90,7 @@ def read_json(answer) -> dict:
 
 
 def pypi(name: str) -> tuple[str, str]:
-    """-> (verdict, detail). verdict in {ok, missing, young, unreachable (the network), unreadable (anything else)}"""
+    """-> (verdict, detail). verdict in {ok, missing, young, unreachable (any failure to read PyPI's answer)}"""
     url = f"https://pypi.org/pypi/{name}/json"
     try:
         ask = urllib.request.Request(url, headers={"Accept-Encoding": "gzip"})
@@ -103,9 +99,10 @@ def pypi(name: str) -> tuple[str, str]:
     except urllib.error.HTTPError as e:
         if e.code == 404:
             return "missing", "no such project on PyPI"
-        return ("unreachable" if net_cache.is_outage(e) else "unreadable"), f"HTTP {e.code}"
-    except Exception as e:
-        return ("unreachable" if net_cache.is_outage(e) else "unreadable"), net_cache.describe(e)
+        return "unreachable", f"HTTP {e.code}"
+    except Exception as e:  # any failure to read the answer is CANNOT RUN, never clean
+        inner = e.reason if isinstance(e, urllib.error.URLError) and isinstance(e.reason, BaseException) else e
+        return "unreachable", type(inner).__name__
     stamps = [f["upload_time_iso_8601"] for rel in data.get("releases", {}).values() for f in rel
               if f.get("upload_time_iso_8601")]
     if not stamps:
@@ -129,16 +126,12 @@ def main() -> int:
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
         answers = list(pool.map(pypi, names))
     for n, (verdict, detail) in zip(names, answers, strict=True):
-        if verdict in ("unreachable", "unreadable"):
+        if verdict == "unreachable":
             unreachable.append(f"{n} ({detail})")
         elif verdict != "ok":
             bad.append(f"{n}: {detail}")
 
     if unreachable:
-        # Only the network's own failure may pass, and only on another stack (#51; R1: a certificate is not one).
-        network = all(v != "unreadable" for v, _ in answers)
-        if not bad and network and net_cache.outage("slopsquat", f"{len(unreachable)} name(s): {', '.join(unreachable[:4])}"):
-            return 0
         print(f"slopsquat CANNOT RUN: PyPI unreachable for {len(unreachable)} name(s): "
               f"{', '.join(unreachable[:4])}")
         print("  Exiting non-zero on purpose. A supply-chain check that reports clean because it could")

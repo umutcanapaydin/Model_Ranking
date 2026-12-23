@@ -1,9 +1,3 @@
----
-record_type: handover
-id: handover-m15
-status: draft
-date: 2026-09-21
----
 # HANDOVER — M15, written mid-milestone
 
 **Written for whoever picks this up next, human or agent, assuming they know nothing about the

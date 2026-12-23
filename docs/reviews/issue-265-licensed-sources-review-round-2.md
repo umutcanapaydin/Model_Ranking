@@ -1,11 +1,3 @@
----
-record_type: review
-id: issue-265-licensed-sources-review-round-2
-status: ratified
-seat: independent
-process_version: v6.6
-date: 2026-10-13
----
 # Independent review, round 2: #265, the unlicensed sources move to licensed data (D-194)
 
 **Reviewer:** Code-Reviewer subagent (fresh eyes; did not author any commit in the range)

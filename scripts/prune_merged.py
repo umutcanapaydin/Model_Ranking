@@ -15,8 +15,8 @@ After `git fetch --prune origin`, a local branch is deleted only when all three 
 Any other branch stays, and one whose upstream is gone says why.
 
 `--pr N` (`make prune-merged PR=<n>`, `/post-merge` §2) first deletes that PR's own branch, with `git branch -D`:
-squash-merged, or still on origin while the owner's delete-branch-on-merge row is off -- the branch `make doctor`
-names until it is gone. Only when gh shows the PR MERGED and the local tip is the PR's `headRefOid`: a commit made
+squash-merged, or still on origin while the owner's delete-branch-on-merge row is off -- the branch `make standup`
+shows until it is gone. Only when gh shows the PR MERGED and the local tip is the PR's `headRefOid`: a commit made
 after the merge keeps the branch (P5 review, M2), and a PR gh cannot read deletes nothing.
 
 Exit: 0 done, each deleted or kept branch named · 2 cannot run (usage, no origin, the fetch failed, no default

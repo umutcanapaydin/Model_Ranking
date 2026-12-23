@@ -1,9 +1,3 @@
----
-record_type: review
-id: m7-wave-1-rereview
-status: proposed
-date: 2026-08-18
----
 # Wave 1 Code Re-Review — fix delta (m7)
 
 **Reviewer:** Code-Reviewer subagent (fresh eyes — authored no line of the wave or of the delta)

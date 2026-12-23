@@ -10,11 +10,11 @@ page needs a URL made from a string and `UIApplication.shared.open`, both refuse
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 from pathlib import Path
 
 import pytest
 
-from .test_deploy_gate_444 import _module
 from .test_router_hints import EGRESS_EXACT, EGRESS_PERMITTED, _code
 
 CLIENT = Path(__file__).resolve().parents[2] / "ios" / "ModelRanking"
@@ -22,6 +22,17 @@ DOOR = "SettingsDoor.swift"
 #: The door's body as ONE expression: the guard that makes the URL and the call that opens it (the #484 review's M1).
 EXPRESSIONS = {"guard let settings = URL(string: UIApplication.openSettingsURLString) else { return }\n"
                "        UIApplication.shared.open(settings)"}
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def _module(name: str):  # type: ignore[no-untyped-def]
+    """A script under scripts/, loaded by path (copied from test_deploy_gate_444.py, deleted by D-266)."""
+    spec = importlib.util.spec_from_file_location(f"{name}_444", ROOT / "scripts" / f"{name}.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
 
 
 def test_the_guide_opens_settings_where_turning_it_on_is_the_remedy() -> None:

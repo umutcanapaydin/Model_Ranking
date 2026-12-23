@@ -1,12 +1,3 @@
----
-record_type: review
-id: m16-wave-4-security-p1
-status: ratified
-seat: independent
-process_version: v6.0
-date: 2026-09-23
----
-
 # M16-W4 P1 security review: the refresh fetches the Epoch bundle (D-158)
 
 ## Seat

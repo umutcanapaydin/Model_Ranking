@@ -1,54 +1,21 @@
 #!/usr/bin/env bash
-# pre-push — runs `make gate` before every push. Install once per clone: `make hooks`.
-#
-# WHY. Where GitHub Actions do not run — a private repository on a free plan can have no minutes —
-# nothing else runs the gate before a change reaches the remote, and a red CI mark that means
-# "never started" is easy to read as "failed, retry later". This makes the gate the push's
-# precondition on the developer's own machine.
-#
-# THE GATE STAMP (v7.2). `make gate` records the commit it passed on (`scripts/gate_stamp.py`); when
-# every commit pushed is that commit and the tree is clean, the gate is not run a second time on the
-# same tree. Anything else -- no stamp, another commit, a dirty tree -- runs the gate in full.
-#
-# DELETIONS skip the gate: a push that only deletes refs grades nothing (its local SHA is all
-# zeros). No line read — stdin empty or unreadable — runs the gate, never skips it.
-#
-# BYPASS. A human may push with `git push --no-verify` (beside husky, `HUSKY=0` too) when that is right;
-# an agent never does.
-# A bypass is a row in `docs/control-events.csv` with its reason (the one ledger a gate counts),
-# not a silence.
-#
-# Exit: 0 gate passed (or a deletion-only push) · non-zero push refused.
+# pre-push -- runs `make gate` (lint, types, tests, secrets) once before a push. Install once per clone: `make hooks`.
+# A push that only deletes refs grades nothing. A human may bypass with `git push --no-verify`; an agent never does.
 set -uo pipefail
 cd "$(git rev-parse --show-toplevel)" || exit 1
-# Git exports GIT_DIR (absolute in a worktree) to hooks; the gate's controls run git in throwaway
-# repositories and must not inherit this one.
 unset $(git rev-parse --local-env-vars)
 
-refs=0 grading=0 shas=()
+refs=0 grading=0
 while read -r local_ref local_sha _remote_ref _remote_sha || [[ -n "${local_ref:-}" ]]; do
   refs=$((refs + 1))
-  [[ "$local_sha" =~ ^0+$ ]] || { grading=1; shas+=("$local_sha"); }
+  [[ "$local_sha" =~ ^0+$ ]] || grading=1
 done
 if (( refs > 0 && grading == 0 )); then
-  echo "pre-push: every pushed ref is a deletion — nothing to grade, gate skipped"
-  exit 0
-fi
-
-py=$(command -v python3 || command -v python || true)
-if (( grading == 1 )) && [[ -n "$py" ]] && "$py" scripts/gate_stamp.py check "${shas[@]}"; then
-  echo "pre-push: make gate already passed on this commit and tree -- not run again"
+  echo "pre-push: deletion only -- gate skipped"
   exit 0
 fi
 
 echo "pre-push: running make gate"
-if make gate; then
-  exit 0
-fi
-cat <<'MSG'
-
-pre-push REFUSED the push: make gate failed above.
-  Fix it. (A human may bypass with --no-verify and must add the row to docs/control-events.csv;
-  an agent never bypasses.)
-MSG
+make gate && exit 0
+echo "pre-push REFUSED the push: make gate failed above. Fix it, then push again." >&2
 exit 1

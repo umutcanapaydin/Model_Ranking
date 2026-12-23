@@ -1,9 +1,3 @@
----
-record_type: retrospective
-id: m14-retrospective
-status: draft
-date: 2026-09-21
----
 # M14 Retrospective — the product started answering, and the proofs started drifting from the claims
 
 ## The carried question, answered

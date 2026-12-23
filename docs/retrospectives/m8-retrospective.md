@@ -1,9 +1,3 @@
----
-record_type: retrospective
-id: m8-retrospective
-status: ratified
-date: 2026-08-19
----
 # M8 Retrospective — the milestone where the product got a reader and stopped being about coding
 
 ## The carried question, answered

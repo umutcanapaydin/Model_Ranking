@@ -1,11 +1,3 @@
----
-record_type: review
-id: m21-wave-3-review-round-5
-status: ratified
-seat: independent
-process_version: v6.6
-date: 2026-10-09
----
 # M21 Wave 3 Code Review, round 5 (after round 4: does any record still state more than the gates hold?)
 
 **Reviewer:** Code-Reviewer subagent (fresh eyes; wrote none of the wave). Author and reviewer family:

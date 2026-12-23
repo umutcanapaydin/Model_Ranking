@@ -1,11 +1,3 @@
----
-record_type: review
-id: fix-issue-143-tester-round-2
-status: ratified
-seat: independent
-process_version: v6.6
-date: 2026-10-05
----
 # Issue 143 independent Tester review, round 2
 
 **Reviewer:** Tester, a new separate session; wrote none of the fix or its tests, and is not the

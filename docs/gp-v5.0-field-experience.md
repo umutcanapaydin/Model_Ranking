@@ -1,9 +1,3 @@
----
-record_type: register
-id: gp-v5.0-field-experience
-status: ratified
-date: 2026-08-20
----
 # GP v5.0 — Field experience report from **HCS MaaS Ranking**
 
 > **Written for transport.** This report is meant to leave the project it was produced in, so it

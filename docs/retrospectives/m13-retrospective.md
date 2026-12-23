@@ -1,9 +1,3 @@
----
-record_type: retrospective
-id: m13-retrospective
-status: ratified
-date: 2026-09-15
----
 # M13 Retrospective — the question became the front door, and the numbers stopped overstating
 
 ## The carried question, answered

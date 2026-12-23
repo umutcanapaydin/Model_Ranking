@@ -1,10 +1,3 @@
----
-record_type: register
-id: m20-w5-family-probe
-status: draft
-process_version: v6.6
-date: 2026-10-08
----
 # M20-W5: the question reading and our own list, measured on a fresh set (#195)
 
 **Measured on 2026-10-08** on the owner's Mac, where Apple Intelligence runs. The probes ran in

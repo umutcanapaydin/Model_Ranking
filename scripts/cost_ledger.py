@@ -2,8 +2,8 @@
 """`make cost` and `make cost-advise`: what this project's Claude Code sessions spent, in TOKENS only.
 
 ADVISORY, never a gate leg (owner ruling, 2026-10-28): tokens, never USD. It reads the transcripts Claude
-Code already keeps on this machine and sends nothing anywhere. `Cost:` is the line the close-wave checklist,
-the run file and the closure report carry.
+Code already keeps on this machine and sends nothing anywhere. `Cost:` is the line a run file or a release
+PR body may carry.
 
 WHAT IT READS. Claude Code writes one transcript per session, `<config>/projects/<slug>/<session>.jsonl`, and
 one per subagent below `<session>/subagents/`. `<config>` is `$CLAUDE_CONFIG_DIR`, else `~/.claude`; `<slug>`
@@ -251,7 +251,7 @@ def advise(rows: list[tuple[Path, dict]]) -> list[str]:
     if bloated:
         shown = "; ".join(f"{p.stem[:14]} {avg // 1000}k a turn over {n} turns" for avg, n, p in bloated[:3])
         out.append(f"- context-bloat: {len(bloated)} transcript(s) re-read over {BLOAT_PER_TURN // 1000}k cached "
-                   f"tokens a turn across {BLOAT_TURNS}+ turns ({shown}) -- /compact at a wave boundary, or start a "
+                   f"tokens a turn across {BLOAT_TURNS}+ turns ({shown}) -- /compact at a task boundary, or start a "
                    "fresh session for the next task (AGENTS.md §4)")
     top: dict[str, int] = {}
     for _, r in rows:

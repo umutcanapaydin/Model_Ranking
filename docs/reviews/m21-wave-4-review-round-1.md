@@ -1,11 +1,3 @@
----
-record_type: review
-id: m21-wave-4-review-round-1
-status: ratified
-seat: independent
-process_version: v6.6
-date: 2026-10-10
----
 # M21 Wave 4 Code Review (the controls)
 
 **Reviewer:** Code-Reviewer subagent (fresh eyes; wrote none of the wave). Author and reviewer family:

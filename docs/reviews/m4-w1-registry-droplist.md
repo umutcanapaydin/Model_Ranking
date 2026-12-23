@@ -1,9 +1,3 @@
----
-record_type: register
-id: m4-w1-registry-droplist
-status: ratified
-date: 2026-08-15
----
 # M4-W1 — Registry drop list and what was done about it (REQ-CAN-004)
 
 **Method.** Live probe on 2026-08-15 across every source this container can reach — LiteLLM

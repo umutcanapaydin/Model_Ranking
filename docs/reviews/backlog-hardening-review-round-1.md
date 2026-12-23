@@ -1,11 +1,3 @@
----
-record_type: review
-id: backlog-hardening-review-round-1
-status: ratified
-seat: independent
-process_version: v6.6
-date: 2026-10-14
----
 # Independent review, round 1: the hardening wave (#276, #271, #272, #275, #274, D-198)
 
 **Reviewer:** Code-Reviewer subagent (fresh eyes; did not author any commit in the range)

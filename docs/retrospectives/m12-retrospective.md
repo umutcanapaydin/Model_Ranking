@@ -1,9 +1,3 @@
----
-record_type: retrospective
-id: m12-retrospective
-status: ratified
-date: 2026-08-25
----
 # M12 Retrospective — the milestone that stopped speaking in the language of the measurement
 
 ## The carried question, answered

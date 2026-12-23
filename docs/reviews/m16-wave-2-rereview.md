@@ -1,10 +1,3 @@
----
-record_type: review
-id: m16-wave-2-rereview
-status: ratified
-seat: independent
-date: 2026-09-23
----
 # M16-W2 — independent re-review of the fix round: the nightly refresh, the floor line and the price notes
 
 **Seat:** independent (Code-Reviewer + Tester + Security; I wrote none of this code). **Base:** acef579, with

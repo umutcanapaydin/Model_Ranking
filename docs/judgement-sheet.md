@@ -1,10 +1,3 @@
----
-record_type: register
-id: judgement-sheet
-status: draft
-process_version: v6.6
-date: 2026-10-09
----
 # The owner's judgement sheet: is our list the better answer? (#226, D-188's revisit)
 
 D-188 makes our own family list the default answer. No board can say whether it is the better answer

@@ -1,9 +1,3 @@
----
-record_type: register
-id: source-survey-2026-08-19
-status: draft
-date: 2026-08-19
----
 # Source survey for D-126's scope — what can we actually keep updated?
 
 **Question this answers.** D-126 widened the product to all AI tools. A category may only exist where

@@ -208,16 +208,6 @@ def test_outside_a_repository_is_an_error(tmp_path: Path) -> None:
 
 # --- the make target ----------------------------------------------------------------------------------------
 
-def test_the_make_target_runs_the_script_with_the_range_and_is_phony() -> None:
-    makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
-    phony = re.search(r"^\.PHONY:(.*)$", makefile, re.M)
-    assert phony is not None and "closing-keywords" in phony.group(1).split()
-    assert re.search(r"^closing-keywords:[^\n]*## ", makefile, re.M), "the target has no help annotation"
-    done = subprocess.run(["make", "-n", "closing-keywords", "RANGE=A..B"], cwd=ROOT, capture_output=True,
-                          text=True, check=False)
-    assert "scripts/closing_keywords.py --range A..B" in done.stdout, done.stdout + done.stderr
-
-
 def test_the_make_target_is_advisory_not_a_leg_of_check() -> None:
     """D-206 clause 6."""
     makefile = (ROOT / "Makefile").read_text(encoding="utf-8")

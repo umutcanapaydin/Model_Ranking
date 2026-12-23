@@ -1,10 +1,3 @@
----
-record_type: register
-id: terminalbench-4-feasibility-2026-10-12
-status: draft
-process_version: v6.6
-date: 2026-10-12
----
 # Terminal-Bench 4.0 for `computer-use`: can the board move from Epoch's 2.0 copy? (D-193)
 
 > The owner asked on 2026-10-12 (translated from Turkish): "Terminal-Bench: the CSV is TB 2.0; only 4.0

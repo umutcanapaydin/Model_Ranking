@@ -1,11 +1,3 @@
----
-record_type: review
-id: backlog-reading-review-round-2
-status: ratified
-seat: independent
-process_version: v6.6
-date: 2026-10-14
----
 # Independent review, round 2: the reading wave (#237, #222, D-196)
 
 **Reviewer:** Code-Reviewer subagent (fresh eyes; did not author any commit in the range)

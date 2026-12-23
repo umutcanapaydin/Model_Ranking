@@ -1,11 +1,3 @@
----
-record_type: review
-id: m17-wave-1-rereview
-status: ratified
-seat: independent
-process_version: v6.0
-date: 2026-09-23
----
 # M17-W1 fix round -- independent re-review (commits 1c4ea31..9cf2b0d)
 
 **Seat:** independent (Code-Reviewer + Tester combined). I wrote none of this fix round and none of

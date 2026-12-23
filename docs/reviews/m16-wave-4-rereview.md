@@ -1,11 +1,3 @@
----
-record_type: review
-id: m16-wave-4-rereview
-status: ratified
-seat: independent
-process_version: v6.0
-date: 2026-09-23
----
 # M16-W4 -- independent re-review of the fix round (D-157 amendment, commits 9e0b760..8463f74)
 
 **Seat:** independent (Code-Reviewer + Tester combined). I wrote none of this wave, none of its

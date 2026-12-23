@@ -1,10 +1,3 @@
----
-record_type: register
-id: owner-iphone
-status: ratified
-process_version: v6.6
-date: 2026-09-29
----
 # Running the app on your iPhone (M18-W1, D-171; D-222)
 
 Since D-222 the hosted engine on Fly.io is the only engine, and the Mac runs none. A build on your

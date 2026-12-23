@@ -1,10 +1,3 @@
----
-record_type: register
-id: m18-w3-question-reading-probe-2026-10-04
-status: ratified
-process_version: v6.6
-date: 2026-10-04
----
 # M18-W3: reading the question, measured (#66, #73, #113)
 
 **Measured 2026-10-04** on the owner's Mac, where Apple Intelligence runs. The harnesses are

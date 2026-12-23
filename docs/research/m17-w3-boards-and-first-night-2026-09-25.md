@@ -1,10 +1,3 @@
----
-record_type: register
-id: m17-w3-boards-and-first-night-2026-09-25
-status: ratified
-process_version: v6.6
-date: 2026-09-25
----
 # M17-W3: the new boards' rankable populations, and the first night after the merge, measured
 
 **Measured 2026-09-25.** A candidate artifact was built from live sources with the branch's code

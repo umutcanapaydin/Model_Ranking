@@ -1,10 +1,3 @@
----
-record_type: license-review
-id: data-licences-2026-10-04
-status: draft
-process_version: v6.6
-date: 2026-10-04
----
 # Data licences for a first release beyond the owner's Mac (#88, W-129)
 
 > **This is a risk flag, not legal advice.** It states what each publisher's terms say, read

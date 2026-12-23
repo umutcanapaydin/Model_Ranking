@@ -1,61 +1,31 @@
 ---
 name: triage-issue
-description: Use when an issue is filed, arrives, is reopened, comes back failed from verification, or needs re-reading before anyone works it. Ends with the routing verdict every lane keys on; writes no code.
+description: Use only when an issue is unclear or large — the symptom, the scope or the right lane is not obvious — or when a fix came back still broken. Ends with one verdict line and acceptance criteria; writes no code.
 ---
 
-`.agents/rules/issues.md` holds the vocabulary and the pipeline (read at `/start-session`; open it again only after a compaction or in a new session).
+A clear bug goes straight to `/fix-issue` and a clear feature to `/work-enhancement`; this skill is for the rest.
 
-1. **Reproduce it.** With no local runtime, through the stack or in the test image
-   (`.agents/rules/environment.md` says how on your machine).
-2. **Label by actual root cause, never the reporter's guess.** One `severity:*` on a `bug`, by
-   measured impact. Only labels that already exist.
-3. **Post a diagnosis comment** — what is actually wrong, where, and what the reporter saw
-   instead. If the answer is "wrong component", say which one; there are no area labels.
-4. **End with the routing decision**, because it is what everything downstream keys on:
-   **is this safe to automate?**
-   - yes → `/fix-issue`
-   - no, because it needs design judgment, touches a sensitive area, or its scope is not pinned
-     down → `/fix-issue` with a human in the loop (verdict `work-issue` — no skill carries that
-     name: the verdict means `/fix-issue`, interactively)
-   - larger than one fix → **light mode** `/work-enhancement`; **heavy mode** `wave`: it joins a
-     wave as a child of the wave's container issue, at the next `/plan-milestone` or by a plan
-     amendment. (`make mode` says which.)
+1. **Reproduce it** (a bug), through the stack or in the test image (`.agents/rules/environment.md` says how on
+   this machine). An `enhancement` has nothing to reproduce: **pin the scope** instead — what changes, what
+   stays as it is.
+2. **Find the actual root cause**, not the reporter's guess. "Wrong component" is a valid answer: say which one.
+3. **Post one comment** on the issue:
+   - what is actually wrong, where, and what the reporter saw instead;
+   - **acceptance criteria** — two to five checkable lines; done means these pass, nothing more;
+   - the last line, exactly one of:
+     `Triage verdict: fix-issue` · `Triage verdict: work-enhancement` · `Triage verdict: won't do`
+     (`won't do` names the reason in a sentence, and the issue is closed only when the owner agrees).
+   Labels: only ones that already exist; a `bug` gets one `severity:*` by measured impact.
+4. **Needs the owner's judgment first** (a sensitive area, a design choice, an unpinned scope) → say so in the
+   comment and list the open questions; the verdict still names the lane, and the work waits for the answer.
 
-   Write it as the diagnosis comment's **last line, exactly**:
-   `Triage verdict: fix-issue` · `Triage verdict: work-issue` · `Triage verdict: work-enhancement`
-   (light) · `Triage verdict: wave` (heavy).
-   That line is what `/fix-issue` checks; a verdict in prose is one nobody finds. Triaged in the
-   same step as filed, the line may end its body instead: readers take the latest line, body or comment.
-   The verdict is a default, not a lock: a human may take the interactive lane anyway.
+## Special cases
 
-## When the issue is an `enhancement`
-
-There is nothing to reproduce. Step 1 becomes **pin the scope**: what changes, what stays as it
-is, and how anyone would know it is done — in the diagnosis comment, three lines. Then the same
-routing: one small change → `fix-issue`; several slices → `work-enhancement` (light) or `wave` (heavy);
-an owner decision first → `work-issue`. An enhancement nobody takes up now stays open: `/plan-milestone` reads the
-open queue and either plans it or names it as left out.
-
-## When the issue records three failed attempts
-
-It was filed by the rule in `.agents/rules/practices.md` ("Three attempts, then stop"). Read the
-three attempts before diagnosing: they are what did not work, and why. **Never `fix-issue`**: the
-autonomous lane is what already failed three times. The verdict is `work-issue` unless the
-diagnosis shows the scope is larger than one fix.
-
-## When the issue carries `qa:failed`
-
-**A bug coming back, not a fresh one:** a fix shipped and the verifier found it still broken. Read
-the verifier's comment **and the previous fix's diff** before diagnosing; *"why did the earlier fix
-miss this?"* is part of the diagnosis.
-
-Clear `qa:failed`, `qa:ready` and `dev:done` when the new work starts.
-
-## When the issue carries `qa:blocked`
-
-The verifier could not test **at all** — environment or seed data, not code. Say so instead of
-re-diagnosing the original bug: the thing to fix is the blocker.
-
-## This skill writes no code
+- **Three failed attempts on the issue:** read them before diagnosing — they are what did not work, and why.
+  The next attempt is with the owner in the loop, not another solo try.
+- **A fix came back still broken** (`qa:failed`, or the owner's device check): read the previous fix's diff.
+  *"Why did the earlier fix miss this?"* is part of the diagnosis.
+- **The verifier could not test at all** (`qa:blocked`: environment or seed data): the thing to fix is the
+  blocker, not the original bug.
 
 No edits, no PR, no closing. Triage only.

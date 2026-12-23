@@ -1,11 +1,3 @@
----
-record_type: review
-id: m21-closure-fixes-review-round-2
-status: ratified
-seat: independent
-process_version: v6.6
-date: 2026-10-10
----
 # M21 closure fixes, round 2 -- code review
 
 **Reviewer:** Code-Reviewer seat, a fresh session that wrote none of the range (author family: Claude Code,

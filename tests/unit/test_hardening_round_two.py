@@ -13,8 +13,6 @@ from tests.unit import test_router_hints as hints
 from tests.unit import test_swift_tests_offline as offline
 from tests.unit.test_ios_client_contract import _record_matches
 from tests.unit.test_swift_reads import explained
-from tests.unit.test_wave_check_backlog_order import WITH_D2, _branch
-from tests.unit.test_wave_check_m21_rules import _commit, _module
 
 
 def test_a_hook_whose_super_call_is_only_a_comment_skips_the_base(tmp_path: Path,
@@ -40,16 +38,6 @@ def test_a_hook_whose_super_call_is_only_a_comment_skips_the_base(tmp_path: Path
 def test_swift_which_keeps_line_comments_needs_its_reason(line: str, ok: bool) -> None:
     """N2: D-198 clause 4 allows `_swift` only where a pin cuts a line at its `//`; the guard took it anywhere."""
     assert explained(line) is ok
-
-
-def test_a_backlog_adr_beside_a_build_file_is_refused(tmp_path: Path) -> None:
-    """N4: only `tests/` was added to the code the rule reads, so a decision written beside a `Makefile`,
-    `pyproject.toml` or `conformance/` change passed."""
-    for name, rel in (("make", "Makefile"), ("toml", "pyproject.toml"), ("conf", "conformance/x.yml")):
-        root = _branch(tmp_path / name)
-        _commit(root, "rule and build", "2026-10-10T13:00:00", {"docs/decisions.md": WITH_D2, rel: "x\n"})
-        problems, _ = _module("wave_check").branch_adr_problems(root)
-        assert any("D-2" in p for p in problems), (rel, problems)
 
 
 def test_a_question_quoted_in_a_wrapped_blockquote_is_found() -> None:

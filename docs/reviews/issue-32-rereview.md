@@ -1,11 +1,3 @@
----
-record_type: review
-id: issue-32-rereview
-status: ratified
-seat: independent
-process_version: v6.6
-date: 2026-09-25
----
 # #32 re-review: the service runs its own deployed copy of `origin/main`
 
 **Reviewer:** a new independent seat, Code-Reviewer and Tester in one pass. Policy was read from

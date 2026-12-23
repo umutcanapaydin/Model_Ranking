@@ -510,7 +510,7 @@ _REGION_PREFIXES = frozenset({"us", "eu", "au", "jp", "apac", "global", "us-gov"
 #: `anthropic.claude-...` is Claude, but `deepseek.r1` is a model called R1 at DeepSeek, and dropping
 #: the head there left a bare `r1` (M16-W4 review BLOCKING-1).
 _VENDOR_FAMILIES: dict[str, tuple[str, ...]] = {
-    "anthropic": ("claude",), "meta": ("llama",), "amazon": ("nova", "titan"),
+    "anthropic": ("claude",), "meta": ("llama",), "amazon": ("nova", "titan", "ergo"),
     "mistral": ("mistral", "mixtral", "ministral", "pixtral", "codestral", "magistral", "devstral"),
     "cohere": ("command",), "ai21": ("jamba",), "deepseek": ("deepseek",), "qwen": ("qwen", "qwq"),
     "openai": ("gpt", "o1", "o3", "o4"), "google": ("gemini", "gemma"), "xai": ("grok",),
@@ -951,7 +951,7 @@ def _capitalised(chosen: str, model_id: str, *, media: bool, priced: bool) -> st
 
 
 #: #647: a slug whose words are joined by dots (`global.amazon.ergo-1.0`, a host's route) is not capitalised into a
-#: name: it would read `Global.amazon.ergo 1.0`. It keeps its spelling, and its split is #657's.
+#: name: it would read `Global.amazon.ergo 1.0`. It keeps its spelling (#657 joined that one to Ergo 1.0).
 _DOTTED_WORDS = re.compile(r"[a-z]\.[a-z]", re.IGNORECASE)
 
 

@@ -1,10 +1,3 @@
----
-record_type: register
-id: m21-w1-first-nights-after-m19-w1
-status: draft
-process_version: v6.6
-date: 2026-10-09
----
 # The first real nights after M19-W1, against its first-night simulation (#166)
 
 **Read on 2026-10-09**, read-only, from the owner's Mac:

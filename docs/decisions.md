@@ -1,10 +1,3 @@
----
-record_type: register
-id: model-ranking-decisions
-status: ratified
-process_version: v7.3.1
-date: 2026-08-11
----
 # Decisions
 
 > ADR-lite log. Pre-seeded with universal decisions (D-001..D-007) from EF-AI Phase-1 + v2.0 consortium.
@@ -7616,3 +7609,41 @@ family, and the served cards and family.
 **Revisit when:** Datacurve publishes a newer job (D-260 sends DeepSWE again on its own), Arena's agent board stops
 publishing for 90 days, the phone weighs boards by age itself (#650), or `agentic-coding` and `computer-use`, which now
 combine the same two boards into the same list, are merged or given different families (1.2).
+
+## D-266 — DevFlow v8.0: the night deploys `main` with no release-verdict gate; the invariant clauses that guarded only v7's process retire with its tools
+
+**Owner ruling:** 2026-12-23, in session *(translated)*: "move to v8.0" (the upgrade), then, asked how the invariants the
+deleted v7 tools held should go and what the night should do without the deploy gate: "retire the invariants" and "drop
+the gate".
+
+**Context.** DevFlow v8.0 deletes v7's deploy gate (`scripts/deploy_gate.py`), the conformance suite, the review router
+(`scripts/review_need.py`), the wave checks (`scripts/wave_check.py`) and the slopsquat check, and replaces the 4,279-line
+Bash guard with DevFlow's 179-line one. The night's deploy job ran the deploy gate first (D-217 clause 4), and five
+clauses of `docs/security-invariants.md` were held by the deleted tools.
+
+**Decision.**
+1. **The night deploys `main` as it stands.** `scripts/nightly_hosted.sh deploy` no longer runs a release-verdict check;
+   it ships the prepared copy as before (D-217 clauses 5 and 6 stand). Supersedes D-217 clause 4. Since the night ships
+   whatever `main` holds, a code change gets `/going-live`'s review (the Security-Reviewer and the Tester on the
+   release's diff) before the owner merges it.
+2. **Retired:** INV-83 (a change to `src/app/clients` is HIGH; held by `scripts/wave_check.py`): it routed a review.
+3. **Kept, rebuilt here** (the owner's direction on the upgrade PR, 2026-12-23 *(translated)*: "an invariant that
+   protects the product, not the process, is not retired"): INV-14, every GitHub Action pinned to a commit SHA, now
+   `tests/unit/test_action_pins.py` (the night deploys the engine with the repository's Fly token, so a moved tag
+   reaches users); and INV-80's second half, every declared dependency exists on PyPI and is not brand new, now
+   `make slopsquat` with `scripts/slopsquat_check.py` restored without v7's ledger (the serving image installs them).
+4. **Narrowed:** INV-82 keeps what DevFlow v8.0's guard refuses (a destructive git command, a recursive
+   `rm` outside scratch, a push to the default branch, `--no-verify`), with no test in this repository; v7's bounded
+   reading and its tests go. INV-54 drops "any change to `data/accepted-cuts.yaml` goes to a security review"
+   (D-221 clause 4, held by `make review-need`), which it supersedes.
+5. The tests of the deleted tools are deleted with them; the upgrade's pull request lists each file.
+
+**Rationale.** The owner's ruling: v8.0 keeps three rules and a floor, and a check whose tool is gone is either rebuilt
+or retired; the owner chose to retire them rather than rebuild them in this repository.
+
+**Mitigation if violated:** nothing now stops a change to `src/app/clients` or to the cuts file reaching `main`
+without a security review of its own, and a code merge reviewed after it
+merged has already been live for a night. What still holds: GitHub's branch protection on `main`, the hash-checked
+locks and their audit (`make deps`, CI's `dep-audit`), the guard's refusals, and the owner's merge.
+
+**Revisit when:** one of these lets a defect reach a user, or the owner wants one back as a test of its own.

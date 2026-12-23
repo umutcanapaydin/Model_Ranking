@@ -1,17 +1,8 @@
----
-record_type: license-review
-id: license-review-template
-status: draft
-process_version: v7.3.1
-date: 2026-08-12
----
-<!-- When you copy this template, KEEP this frontmatter and change `id` to match your
-     filename. `check_records.py` reads it; a copy without it fails R1 on the first run. -->
 # License & Commercial-Use Review — `<WRAPPED_OR_FORKED_OSS_ENGINE>`
 
 > Stage-0 gate (seed F.10). Complete this BEFORE building on any
 > third-party OSS engine you run, wrap, or fork. Copy this file to `docs/license-review.md`,
-> fill it, and have it reviewed. `make bootstrap-check` (C6) looks for `docs/license-review.md`.
+> fill it, and have it reviewed before the engine is wrapped.
 > **This is a risk flag, not legal advice — confirm with legal counsel before any commercial release.**
 
 ---

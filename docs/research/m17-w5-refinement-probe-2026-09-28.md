@@ -1,10 +1,3 @@
----
-record_type: register
-id: m17-w5-refinement-probe-2026-09-28
-status: ratified
-process_version: v6.6
-date: 2026-09-28
----
 # M17-W5: the on-device model choosing surfaces and refinements, measured
 
 **Measured 2026-09-28** on the owner's Mac, where Apple Intelligence runs

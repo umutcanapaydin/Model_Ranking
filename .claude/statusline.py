@@ -5,11 +5,10 @@ Claude Code runs one `statusLine` command, and project settings win over the use
 the personal one itself -- `statusLine.command` in `$CLAUDE_CONFIG_DIR/settings.json`, else
 `~/.claude/settings.json` -- with the same JSON on stdin, and appends its segment to that line's last row:
 
-    <personal> · DevFlow light · fix/issue-12-x · run-demo: issue-12 · gate at HEAD · check-fast PASS 3m ago · ctx 42% · 1.2M tok
+    <personal> · DevFlow · fix/issue-12-x · run-demo · ctx 42% · 1.2M tok
 
-the working mode, the branch, the open run and its running wave (or a wave branch's wave), whether the gate stamp
-is at HEAD, the last post-edit check-fast and its age, the context window used, and the session's tokens: its
-transcript and its subagents', by scripts/cost_ledger.py's rules -- tokens, never USD.
+the branch, the open run, the context window used, and the session's tokens: its transcript and its subagents', by
+scripts/cost_ledger.py's rules -- tokens, never USD.
 
 It reads files and makes no network call. Git runs at most once every CACHE_S seconds for a session (its answers
 are cached in the temp directory: an uncached statusline left orphan git processes in ruflo), always with
@@ -162,8 +161,8 @@ def git_state(cwd: str, cache: dict) -> dict:
 
 def helpers():
     sys.path.insert(0, str(ROOT / "scripts"))
-    import brief_fields, cost_ledger, doctor  # noqa: E401, PLC0415
-    return brief_fields, cost_ledger, doctor
+    import cost_ledger  # noqa: PLC0415
+    return cost_ledger
 
 
 def tokens(transcript: object, cache: dict, cost_ledger) -> tuple[int, bool] | None:
@@ -193,20 +192,15 @@ def compact(n: int) -> str:
     return f"{n / 1e6:.1f}M" if n >= 1e6 else f"{n / 1e3:.0f}k" if n >= 1e3 else str(n)
 
 
-def check_fast(tree: Path) -> str | None:
-    log = tree / ".claude" / "last-check.log"
-    try:
-        with open(log, "rb") as fh:
-            fh.seek(max(0, log.stat().st_size - 4096))
-            tail = fh.read().decode("utf-8", "replace")
-        age = time.time() - log.stat().st_mtime
-    except OSError:
-        return None
-    found = re.findall(r"^check-fast (PASS|FAIL|CANNOT RUN)", tail, re.M)
-    if not found:
-        return None
-    ago = f"{int(age // 86400)}d" if age >= 86400 else f"{int(age // 3600)}h" if age >= 3600 else f"{int(age // 60)}m"
-    return f"check-fast {found[-1]} {ago} ago"
+def open_run(tree: Path) -> str | None:
+    """The name of the run file /plan-run left open (`Ended: open`), if any."""
+    for f in sorted((tree / "docs" / "plans").glob("run-*.md")):
+        try:
+            if re.search(r"^Ended:\s*open\s*$", f.read_text(encoding="utf-8"), re.M):
+                return f.stem
+        except OSError:
+            continue
+    return None
 
 
 def project(cwd: str, top: object) -> Path:
@@ -230,26 +224,15 @@ def segment(data: dict, cache: dict) -> str:
     tree = project(cwd, g.get("top"))
     parts = ["DevFlow"]
     try:
-        brief_fields, cost_ledger, doctor = helpers()
+        cost_ledger = helpers()
     except ImportError:                            # a tree without DevFlow's scripts: the workshop root
-        brief_fields = cost_ledger = doctor = None
-    if brief_fields:
-        parts[0] += " " + brief_fields.mode(tree)
+        cost_ledger = None
     branch = g.get("branch")
     if branch:
         parts.append(branch)
-    runs = doctor.open_runs(tree) if doctor else []
-    if runs:
-        waves = [w for w, _ in doctor.running(runs[0])]
-        parts.append(runs[0].stem + (": " + ", ".join(waves) if waves else ""))
-    elif branch and re.fullmatch(r"wave/m\d+-w\d+", branch):
-        parts.append("wave " + branch[len("wave/"):])
-    if g.get("oid") and (tree / "scripts" / "gate_stamp.py").is_file():
-        stamp = Path(g["gitdir"]) / f"devflow-gate-ok-{g['oid']}"
-        parts.append("gate at HEAD" if stamp.is_file() and not g.get("dirty") else "gate not at HEAD")
-    fast = check_fast(tree)
-    if fast:
-        parts.append(fast)
+    run = open_run(tree)
+    if run:
+        parts.append(run)
     ctx = data.get("context_window") if isinstance(data.get("context_window"), dict) else {}
     pct = ctx.get("used_percentage")
     if isinstance(pct, (int, float)) and not isinstance(pct, bool):

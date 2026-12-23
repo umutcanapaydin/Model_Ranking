@@ -1,10 +1,3 @@
----
-record_type: register
-id: release-testflight
-status: draft
-process_version: v6.6
-date: 2026-10-07
----
 # The first release: the engine on Fly.io, the app on TestFlight (M19-W5, D-185)
 
 Your steps, in order. Everything the code could do is done: the image, `fly.toml`, the public

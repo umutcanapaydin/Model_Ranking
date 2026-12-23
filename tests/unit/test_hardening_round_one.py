@@ -12,9 +12,6 @@ import pytest
 from tests.unit import test_ios_client_contract as contract
 from tests.unit import test_ios_visual_contract as visual
 from tests.unit import test_swift_tests_offline as offline
-from tests.unit.test_language_rule_escapes import _flagged
-from tests.unit.test_wave_check_backlog_order import WITH_D2, _branch
-from tests.unit.test_wave_check_m21_rules import _commit, _module
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -58,26 +55,6 @@ def test_a_question_a_record_wraps_or_spaces_or_ticks_is_found() -> None:
     assert contract._record_matches({long}, {"docs/a.md": f"The probe asked: {wrapped}."}) == {"docs/a.md": 1}
     assert contract._record_matches({short}, {"docs/b.md": f"It read `{short}` as a search."}) == {"docs/b.md": 1}
     assert contract._record_matches({short}, {"docs/c.md": f"the {short} and more"}) == {}
-
-
-def test_l1_reads_a_raw_string_escape_and_an_escaped_backtick_opens_no_span(tmp_path: Path) -> None:
-    """N2: Swift's raw-string escape `\\#u{...}` was not decoded, and an escaped backtick, decoded before the
-    code spans were stripped, wrapped raw Turkish in a span."""
-    flagged = _flagged(tmp_path, {
-        "Raw.swift": 'let line = #"bu bir \\#u{15F}ey"#\n',
-        "tick.json": '["\\u0060\\u015fey\\u0060"]\n',
-    })
-    assert flagged == {"Raw.swift", "tick.json"}, flagged
-
-
-def test_the_backlog_rule_names_the_range_it_read_and_counts_tests_as_code(tmp_path: Path) -> None:
-    """N3: the message named no range, so a stale `origin/main` read as a finding about merged work. K1: a
-    decision first written beside its own tests passed."""
-    root = _branch(tmp_path)
-    _commit(root, "rule and its tests", "2026-10-10T13:00:00",
-            {"docs/decisions.md": WITH_D2, "tests/unit/test_two.py": "def test_two():\n    pass\n"})
-    problems, _ = _module("wave_check").branch_adr_problems(root)
-    assert any("D-2" in p and "..HEAD" in p for p in problems), problems
 
 
 def test_the_rebound_read_pin_fails_on_the_egress_rule_itself() -> None:

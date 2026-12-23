@@ -1,9 +1,3 @@
----
-record_type: handover
-id: handover-project-2026-09-21
-status: draft
-date: 2026-09-21
----
 # HANDOVER — the whole project, 2026-09-21
 
 **For whoever picks `model_ranking` up next, human or agent, assuming they know nothing.** One

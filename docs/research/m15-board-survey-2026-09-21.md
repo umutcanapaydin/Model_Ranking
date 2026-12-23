@@ -1,10 +1,3 @@
----
-record_type: brief
-id: m15-board-survey-2026-09-21
-status: draft
-process_version: v5.0
-date: 2026-09-21
----
 # M15-W1 — every board of the dataset we already license, measured on one footing
 
 **What this is.** The product reads 3 of the 22 boards in `lmarena-ai/leaderboard-dataset`. Which

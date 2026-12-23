@@ -1,9 +1,3 @@
----
-record_type: review
-id: m7-wave-1-security-rereview
-status: proposed
-date: 2026-08-18
----
 # Wave 1 Security RE-REVIEW (m7) — the fix delta
 
 **Reviewer:** Security-Reviewer subagent (fresh eyes; authored no line of this wave or its fixes — K.7)

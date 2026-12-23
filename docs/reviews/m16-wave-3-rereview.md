@@ -1,11 +1,3 @@
----
-record_type: review
-id: m16-wave-3-rereview
-status: ratified
-seat: independent
-process_version: v6.0
-date: 2026-09-23
----
 # M16-W3 -- independent re-review of the fix round (D-156 amendment, commit f2e29ff)
 
 **Seat:** independent (Code-Reviewer + Tester combined; I wrote none of this wave or its fixes).

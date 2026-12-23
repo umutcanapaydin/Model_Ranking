@@ -1,10 +1,3 @@
----
-record_type: brief
-id: question-coverage-2026-09-18
-status: ratified
-process_version: v5.0
-date: 2026-09-18
----
 # Every question a person might ask, and where the answer would come from
 
 **Status: a direction the owner gave, with the parts that are already true separated from the parts

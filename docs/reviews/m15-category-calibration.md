@@ -1,10 +1,3 @@
----
-record_type: review
-id: m15-category-calibration
-status: ratified
-process_version: v5.0
-date: 2026-09-22
----
 # M15-W3 — how the three new surfaces' thresholds were derived
 
 **Cited by `src/app/workflows/categories.py`.** Every number the three new surfaces ship comes from

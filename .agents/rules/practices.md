@@ -1,196 +1,77 @@
 # Engineering practices
 
-**How this file was chosen.** A rule stands here only if the failure it prevents was observed in two or
-more projects (the count in brackets), or a gate in this package refuses the change; a rule kept below
-that bar says which gate reads it (deleting the prose while the gate runs leaves an error nobody can
-explain). The DevFlow maintainers keep the register of every rule considered.
-**This file holds rules that live nowhere else:** where another file is the authority — the security
-baseline, the permission matrix, the issue rules — it points and stops, because one fact written in two
-places drifts (five of nine projects).
-
----
+Practices that change the product code: each one prevented a defect that reached, or nearly reached, a user in
+more than one project. Read the section a task touches, not the whole file. The rules and the floor are in
+`AGENTS.md` §4; the full security baseline is `docs/security-baseline.md`. A practice here is guidance for the
+code, not a gate: nothing checks for it except a reviewer who is asked.
 
 ## Tests are the truth signal
 
-- **Every acceptance criterion has a citing test; red-test the reported symptom first (gate).** No
-  "done" without a test that cites the criterion; a reported bug is reproduced with a FAILING test
-  before diagnosing, then made green (red→green). Enforced at the Quality Gate and the milestone
-  Tester. *(4 projects)*
-- **Run the tests; don't trust markdown that says "tests pass"** (seed E.1). *(3)*
-- **Tests cite REQ-IDs and D-IDs** in comments — e.g. `# covers REQ-CC-001, D-026` (seed E.2). PASS
-  verdicts WITHOUT `file:line` evidence are BLOCKING per `permission-matrix.md` §11. *(3)*
-- **One canonical mock per integration + a contract test.** Build one canonical mock/fake-client per
-  external integration before the integration code; consolidate parallel mocks into it; a contract
-  test against the real API keeps it from drifting. Tests drive the canonical fake, never bespoke
-  per-test stubs. *(3)*
-- **A fixture supplies a NON-DEFAULT value drawn from the measured record.** When a mapping
-  short-circuits one input to a no-op and every machine, CI run and fixture supplies exactly that
-  input, the real branch has never run — and coverage reports it covered. In one project **a P0
-  capability was certified DONE by a test that fed the right value into the wrong parameter, having
-  never functioned.** So at least one fixture configures the dependency in a non-default state and
-  drives one real request end to end, and **every rule a test double enforces cites the dependency's
-  own source or a contract test** — a rule in a double with no citation is a hypothesis. *(3)*
-- **Coverage gaps are design tells** — not metric targets (seed J.3). *(3)*
-- **Acceptance-criterion tests ship in the same wave as the feature** (seed E.5) — never defer the
-  test that proves a *hard* criterion (concurrency, survives-restart) to closure. On subagent death,
-  verify the criterion's test EXISTS, not just that the code compiles. *(2)*
-- **Full gate in-sandbox via a runtime shim** (seed C.10) — when the sandbox runtime lags prod,
-  inject the version-only-missing names (`datetime.UTC`, `StrEnum`) via `sitecustomize.py` and run
-  the WHOLE suite; keep the one behaviour-version-dependent test `skip`-marked for the real target.
-  *(2)*
-- **Hermetic gate:** trust a verdict only from a reproducible environment — clean venv built solely
-  from the manifest, dev tools pinned (not `>=`-floored), stale bytecode cleared, ONE designated
-  authoritative gate host. A permissive dev sandbox passes code the real gate fails. *(2)*
+- **Run the tests yourself.** A document or an agent saying "tests pass" is not evidence (seed E.1).
+- **A test through the real entry point.** Every load-bearing path has at least one test that enters where a user
+  enters — the HTTP route, the CLI command, the screen — not only unit tests on the function behind it. A unit
+  test can pass while the route never calls the function.
+- **One canonical mock per integration, plus a contract test.** Build one fake client per external integration
+  before the integration code, and fold any parallel mocks into it. Tests drive that fake, never per-test stubs.
+  A contract test against the real API (or its recorded responses) keeps the fake from drifting. Every rule the
+  fake enforces cites the dependency's own docs or the contract test — a rule in a fake with no source is a guess.
+  `/wiring-an-integration` has the steps.
+- **A fixture supplies a non-default value.** When every fixture, machine and CI run feeds the one input that
+  makes a branch a no-op, the real branch has never run, and coverage still reports it covered. At least one
+  fixture configures the dependency in a non-default state and drives one real request end to end.
+- **Coverage gaps are design tells, not targets** (seed J.3): test the behaviour a gap exposes; never game the number.
+- **Flaky test:** retry it once. Still flaky → mark it (`@pytest.mark.flaky` or the stack's equivalent, with a
+  one-line reason) and add one line to `docs/later.md`. Never an issue per flake, never a silent skip.
 
-## When a fix will not come
+## Code that ships
 
-- **Three attempts, then stop.** An attempt is one change you expected to turn a failing check
-  green, followed by running that check. After the third at the same failure, make no fourth: leave
-  the tree as it was before the first (revert in place or with `git revert`; never `git checkout`
-  over uncommitted work), `/file-issue` it as a `bug` whose body lists the three attempts — what
-  each changed and what the check said — and move on. In a wave the slice leaves the wave (row 9b
-  records it as deferred) and the footprint's `Stopped at three attempts:` names the issue. On a
-  `/fix-issue` branch the three attempts go on the issue as a comment, and the issue goes back to
-  `/triage-issue`. A reviewer's third BLOCKING on one finding ends the review loop the same way —
-  `/close-wave` step 3 and `/fix-issue` step 6 say what ending means. *(owner ruling — below the
-  bar; `make wave-check` requires the footprint line)*
-
-## Security
-
-`docs/security-baseline.md` is the authority (origins, review checks, traceability). Six rules are
-repeated here because you meet them first — three as `make bootstrap-check` legs (C7, C9, C10):
-
-- **No plaintext creds / no default-admin password.** Hash credentials from day one; secrets from
-  env or a secrets manager, never inline literals. `make bootstrap-check` **C7**. *(2)*
-- **CORS allowlist, never allow-all + credentials.** `make bootstrap-check` **C9**. *(2)*
-- **Validate security-critical config at startup; fail the prod process.** Never silently default
-  to an insecure value — auth-off, empty key, `0`. *(2)*
-- **No reseed / reset / drop defaulting ON.** `make bootstrap-check` **C10**. *(the env form is the
-  one that ships: `os.getenv("SEED_ON_STARTUP", "true")` looks configurable, and the default is what
-  runs when nobody sets the variable)*
-- **Server-side authz on every mutating route.** Client-side checks are UI sugar; assume the client
-  is hostile. *(2)*
-- **Generic client errors; log detail server-side.** No stack, SQL or internal-path leaks; no
-  user-enumeration oracles. *(2)*
+- **An import and its dependency land in the same edit** (seed C.6): a new `import X` and its `X>=N` entry in the
+  manifest (`pyproject.toml`, `package.json`, …) are one change. Otherwise it works for the author and breaks in
+  CI and on every other machine.
+- **Fail direction follows the control's class.** Auth and safety controls fail CLOSED on an error or timeout
+  (deny), with a tested switch to disable them. Fairness controls — rate limits, quotas — fail OPEN (serve the
+  legitimate request when the limiter is down). Either one in the wrong direction is a user-facing defect.
+- **Destructive defaults are off.** No reseed, reset, drop or wipe that runs unless someone turns it on. The env
+  form is the one that ships: `os.getenv("SEED_ON_STARTUP", "true")` looks configurable, and the default is what
+  runs when nobody sets the variable.
+- **Runtime config, never build-baked.** A value that differs per environment is read when the process starts,
+  from one typed settings object validated at startup (seed K.2). A value baked into the image or bundle ignores
+  the environment it runs in, silently.
+- **Security-critical config is validated at startup**, and a production process refuses to start on an insecure
+  value — auth off, an empty key, `0` — instead of defaulting to it.
+- **Server-side authorization on every mutating route.** A client-side check is UI only; assume the client is hostile.
+- **No plaintext credentials, no default admin password.** Hash from day one; secrets come from the environment
+  or a secrets manager, never a literal in code.
+- **CORS is an allowlist**, never allow-all together with credentials.
+- **Generic errors to the client, detail in the server log.** No stack, SQL or internal path in a response, and no
+  answer that tells an attacker which usernames exist.
+- **Log at boundaries:** API entry, database write, external call, queue publish and consume. Structured, never a
+  bare print.
 
 ## What is running is not what you built
 
-The largest cluster in the corpus, one sentence each time: *named, configured or present is not
-working.*
-
-- **"Code green + image built" is NOT "the new code is live."** `curl <target>/health | jq .build`
-  MUST equal the tag or SHA you intended to ship (L.7). *(3)*
-- **Version-stamp the health probe** (L.7) — `APP_BUILD` (image tag / git SHA) → `/health` body
-  `{status, version, build}`. A green probe proves *up*, never *which code*. Day-1 baseline;
-  additive fields only. *(3)*
-- **A pod restart != a rebuild != a re-pull.** Restarting re-runs the image the deployment already
-  references; if `/health` shows the old build, fix the build pipeline — do not just restart. *(3)*
-- **Configured != working** (L.8) — invoke every external dependency once for real
-  (`make smoke-deps`) and inspect the RESULT before declaring ready: catalog presence and valid
-  credentials can sit on a backend that answers "not deployed." *(4)*
-- **Config reaches the *process*, not just the values file** (L.9) — read each critical value back
-  from inside the running process (safe echo: SET/EMPTY plus length, never the value). Helm,
-  operators and secret mounts drop keys silently. *(3)*
-- **Runtime config, never build-baked.** Config that differs per environment is read at runtime; a
-  value baked into the image ignores the runtime environment, silently. *(2)*
-- **Boot-prerequisite ownership:** in the image, or a named-owned provisioning row — no third
-  category (a partner-built image that neither ships nor runs your migrations is it, and it is where
-  the data goes). *(3)*
-- **A human path, walked by a human who did not build it** — using only shipped docs and artifacts,
-  they complete the surface's primary journey. No gate models this. *(3)*
-- **Releases are immutable and uniquely identified**; the run stage only launches a *selected*
-  release (12-factor build/release/run). *(2)*
-- **Every dependency is in the manifest in the SAME edit** — or CI breaks where local worked.
-  *Below the bar (1 project); kept because `make deps` and the clean-venv gate enforce it.*
+- **Version-stamp the health probe** (seed L.7): `/health` returns `{status, version, build}`, with the build id
+  set by the build. After a deploy, the `build` it returns must equal the one you meant to ship — a green probe
+  proves *up*, never *which code*. A restart is not a rebuild: if the old build answers, fix the pipeline.
+- **Configured is not working** (seed L.8): call every external dependency once for real and read the result
+  before calling it ready. Valid credentials can sit in front of a backend that answers "not deployed".
+- **Config reaches the process, not just the values file** (seed L.9): read each critical value back from inside
+  the running process — set or empty, and its length, never the value.
+- **A person who did not build it walks the primary journey** with only the shipped docs. That is the owner's
+  device check at release (`/going-live`).
 
 ## Working with subagents
 
-- **Drift-guard between data dictionaries and consumers** — factor the coercer when three or more
-  subagents produce the same helper (K.5). *(5 projects — the most reproduced finding in the
-  corpus, and the general form of it: one fact in two places drifts.)*
-- **Code-quality review goes to a fresh subagent** (Code-Reviewer profile, K.7). The reviewer MUST
- NOT have authored any of the wave's code. *(4)* In a single-agent lane the reviewing
- seat is a SEPARATE SESSION carrying the diff and the base-ref rules, not the authoring context, and
- **it writes a file** -- `docs/reviews/*.md` with `seat: independent` in its frontmatter
- (model_ranking, W-056; `scripts/wave_check.py` `review_seat_problems` enforces it).
-- **Cross-subagent contracts are grep-verified in the plan** (K.8) — paste `grep -n <symbol>` output
-  into the plan. *(2)*
-- **Subagent prompts specify the bar and leave discretion** inside a ≤5-minute scope (K.6). *(2)*
-- **Wave close is checklist-gated:** fill and commit the wave-close checklist; every ✅ cites a fresh
-  wave-scoped referent; every skip or bypass is a row in `docs/control-events.csv`.
-  `make wave-check FILE=...` verifies it mechanically (one project wrote all five checklists in one
-  commit after the fact). *(3)*
-- **The security pass checks for weakened validation, broadened permissions and disabled checks**,
-  and flags sensitive files (auth, crypto, secrets, CI, dependency manifests) touched outside the
-  declared slice. *(3)*
-- **A plan names ONE alternative and its trade-offs** on MED and HIGH tiers — "which would a senior
-  object to, and why". LOW-tier plans are exempt. *(2)*
-- **Telemetry per task type at every closure the Quality Gate runs** — post-closure fix rate, churn,
-  reverts, findings with security double-weighted: an honest quality signal for the owner, not a
-  score. *(3)*
-
-## Git
-
-- **Branch, draft PR, no AI attribution** — the rule is `AGENTS.md` §3, "Git authority"; the Bash
-  guard enforces its destructive half (`permission-matrix.md` §5), and `conformance/test-git-authority.py`
-  and `test-commit-identity.py` grade the rest, so no commit may be mistaken for the owner's.
-- **In-place revert.** `git checkout <file>` and `git restore` revert to the last COMMIT — on
-  uncommitted work they destroy everything since (the guard blocks both). Revert an experimental
-  edit in place and verify it byte-identical.
-
-## Decisions and capture
-
-- **Open the capture file BEFORE the work starts**, not after (G.1). *(3)*
-- **process-log per pull request** — three to ten lines on the PR's branch, ending with a `Lesson:`
-  tag, headed by date and branch, never a number (`/pre-merge`). *(3)*
-- **An ADR only for a decision that is expensive to reverse** (D-257: a data source, a licence, the architecture, the release or version policy, or relaxing a control) — use the `log-decision` skill; every other assumption goes in the PR's description. *(2)*
-- **Supersede, never edit** (seed B.2) — the old ADR keeps its body and is marked
-  `superseded by D-NNN`. *Below the bar (0 projects); kept because every governance record depends
-  on it, and `make check-records` reads it.*
-- **Session state lives in `docs/process-log.md`**, 3-10 lines a session — no separate handover
-  files, no per-milestone retrospective (owner ruling). *(2)*
-- **When a rule changes, update the canonical file AND every cached pointer to it.** *(2)*
-
-## Writing and pruning
-
-- **README and PR/issue bodies are LIVE DOCUMENTS, not history logs.** They describe what the thing
-  *is*, not how it got there: when the work evolves, rewrite the affected section **in place** —
-  never append a changelog, a migration note, a progress update or session narration. *(2)*
-- **Log at boundaries.** API entry, database write, external call, queue publish and consume.
-  Structured, never a bare print. Internal pure functions need none. *(2)*
-- **Prune stale docs that contradict current decisions**, continuously. *(4)*
-- **At the end of the work, put the harness on a diet** (the optional retrospective, `/cycle-close`):
-  retire any skill, hook or MCP server that never fired. *(4)*
-
-## Stage 0
-
-- **`make bootstrap-check` before Stage 0 closes** (C.11) — it fails on stray `<PLACEHOLDER>`s, a
-  non-L.7 `/health`, still-template prd/decisions/architecture, missing universal ADRs, an unreviewed
-  copyleft fork, and the three security legs above. *Below the bar (1 project); kept because it IS
-  the gate.*
-- **License and commercial-use review of any wrapped or forked OSS engine** (F.10) — AGPL/GPL/SSPL
-  on a network service means "wrap, don't fork" plus legal sign-off; an unreviewed copyleft fork is
-  BLOCKING. *Below the bar (1 project); kept because `bootstrap-check` C6 enforces it.*
+- **One fact in one place.** When three subagents write the same helper or the same table, factor it out and give
+  the data module a test that every entry is reachable (seed K.5).
+- **Shared contracts are frozen before dispatch** — symbol names, signatures, sync or async, env names — with
+  `grep -n` output pasted into the plan (seed K.8). Otherwise: import errors at runtime.
+- **A reviewer authored none of the code** (seed K.7): a fresh subagent with the reviewer profile, never the
+  session that wrote it.
 
 ## Where the rest lives
 
-- `docs/security-baseline.md` — the web/API security baseline, in full
-- `permission-matrix.md` — the default-deny matrix and the BLOCKING taxonomy
-- `.agents/rules/issues.md` — issues and labels; `issues-qa.md` — the verification pipeline, when QA is on
-- `.agents/rules/playbook-seeds.md` — the seed index, searched as needed
-- the pruning register — every one of the 128 rules, its count, the projects it was seen in and the
-  line that cites it. It is **GP-INTERNAL**: it is built by reading nine projects' private
-  experience files and its citations are paths into them, so it stays in the methodology's own
-  repository and is not copied into a project. Ask for it by name.
-
-## Final reply (Done Evidence template)
-
-Moved here from `AGENTS.md` §7 at the M13 closure diet check (that file had reached 156 lines against
-its 150-line cap, since M11-W1). `AGENTS.md` keeps a one-line pointer and the PASS rule.
-
-End every task with at most ten lines (D-257, the owner's ruling of 2026-11-26):
-- What changed
-- What is red: every red check, required or not
-- What is expected from the owner
-
-PASS verdicts MUST cite `file:line` evidence per acceptance criterion (otherwise BLOCKING per permission-matrix §11).
+- `docs/security-baseline.md` — the web and API security baseline in full
+- `permission-matrix.md` — what the agent may and may not do, and the BLOCKING taxonomy
+- `.agents/rules/issues.md` — when an issue is opened, and the labels
+- `.agents/rules/playbook-seeds.md` — the seed library (`seed C.6`, `L.7`, …), read when useful

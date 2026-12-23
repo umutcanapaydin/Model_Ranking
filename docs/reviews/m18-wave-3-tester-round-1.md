@@ -1,11 +1,3 @@
----
-record_type: review
-id: m18-wave-3-tester-round-1
-status: ratified
-seat: independent
-process_version: v6.6
-date: 2026-10-04
----
 # Wave 3 Tester Review (m18)
 
 **Reviewer:** Tester subagent (fresh eyes). This seat wrote none of the wave's code, tests or records,

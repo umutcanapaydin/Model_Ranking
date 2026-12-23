@@ -1,9 +1,3 @@
----
-record_type: register
-id: gp-field-findings
-status: ratified
-date: 2026-08-16
----
 # Field findings handed BACK to General Pipeline
 
 > **Direction of travel.** V4C-71 governs what a GP harvest does with a finding about a project.

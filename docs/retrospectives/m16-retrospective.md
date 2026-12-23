@@ -1,9 +1,3 @@
----
-record_type: retrospective
-id: m16-retrospective
-status: draft
-date: 2026-09-23
----
 # M16 Retrospective — the product keeps itself current, and the reviews kept finding the dangerous direction
 
 ## The carried question, answered

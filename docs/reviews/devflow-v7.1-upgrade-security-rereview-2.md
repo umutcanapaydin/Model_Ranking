@@ -1,11 +1,3 @@
----
-record_type: review
-id: devflow-v7.1-upgrade-security-rereview-2
-status: draft
-process_version: v7.1
-date: 2026-10-16
-seat: independent
----
 # Security Re-review 2 -- DevFlow v7.1 upgrade, round 3 delta (draft PR #281)
 
 **Reviewer:** Security-Reviewer subagent. This is the same seat as `devflow-v7.1-upgrade-security.md` and

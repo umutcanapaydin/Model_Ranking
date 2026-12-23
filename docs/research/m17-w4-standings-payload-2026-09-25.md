@@ -1,10 +1,3 @@
----
-record_type: register
-id: m17-w4-standings-payload-2026-09-25
-status: ratified
-process_version: v6.6
-date: 2026-09-25
----
 # M17-W4: the standings payload, and what the combination rule does on real boards, measured
 
 **Measured 2026-09-25.** `app.workflows.standings.board_standings` was run with the branch's code

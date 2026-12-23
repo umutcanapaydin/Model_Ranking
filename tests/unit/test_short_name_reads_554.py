@@ -72,18 +72,6 @@ def _identity_verdict(tmp_path: Path, plant_main_tag: bool) -> subprocess.Comple
                           cwd=repo, env=env, capture_output=True, encoding="utf-8", check=False)
 
 
-def test_the_attribution_control_refuses_without_a_planted_tag(tmp_path: Path) -> None:
-    """covers #554: the control below -- the branch's attribution is refused."""
-    done = _identity_verdict(tmp_path, plant_main_tag=False)
-    assert done.returncode == 1, done.stdout + done.stderr
-
-
-def test_a_tag_named_main_does_not_empty_the_graded_range(tmp_path: Path) -> None:
-    """covers #554 (R1): with a tag `main` at HEAD the protected base is still the branch `main`."""
-    done = _identity_verdict(tmp_path, plant_main_tag=True)
-    assert done.returncode == 1, done.stdout + done.stderr
-
-
 #: A git command that reads a revision, and a short name of the default branch in the same command.
 _SHORT_READ = re.compile(r"\bgit\b[^;|&)]*?\b(?:merge-base|rev-parse|rev-list|log|diff)\b[^;|&)]*?"
                          r"(?<![\w/.-])(?:origin/(?:HEAD|main|master)|main|master)(?![\w/.-])")

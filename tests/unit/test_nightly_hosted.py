@@ -32,8 +32,7 @@ SCRIPT = REPO / "scripts" / "nightly_hosted.sh"
 PROPOSAL = REPO / "scripts" / "ci" / "nightly-hosted.yml"
 INSTALLED = REPO / ".github" / "workflows" / "nightly-hosted.yml"
 _CLEAN_GIT_ENV = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-_COPIED = (".gitignore", "fly.toml", "docs/project-brief.md", "scripts/nightly_hosted.sh", "scripts/deploy_hosted_engine.sh",
-           "scripts/deploy_gate.py", "scripts/brief_fields.py")
+_COPIED = (".gitignore", "fly.toml", "docs/project-brief.md", "scripts/nightly_hosted.sh", "scripts/deploy_hosted_engine.sh")
 
 
 def _git(*args: str) -> str:
@@ -270,13 +269,6 @@ def test_a_stamp_that_names_other_code_or_other_data_is_refused(tmp_path: Path, 
     assert not calls.exists()
 
 
-def test_a_stale_gate_deploys_nothing_and_fails_the_night(tmp_path: Path) -> None:
-    """D-217 clause 4: unreviewed code on main ships with no night's data."""
-    repo, state, calls, env = _scratch(tmp_path, stale=True)
-    done = _night(repo, state, env)
-    assert done.returncode != 0
-    assert not calls.exists()
-    assert "deploy-check FAIL" in done.stdout + done.stderr
 
 
 def test_a_build_fly_already_serves_is_not_deployed_again(tmp_path: Path) -> None:
@@ -333,17 +325,6 @@ def test_a_deploy_with_nothing_prepared_is_refused(tmp_path: Path) -> None:
     assert done.returncode != 0 and not calls.exists()
 
 
-def test_the_night_is_a_deploy_command_the_gate_judges() -> None:
-    """D-217 clause 6: an agent that runs the night's deploy is judged as one that runs the deploy script."""
-    sys.path.insert(0, str(REPO / "scripts"))
-    try:
-        import deploy_gate
-    finally:
-        sys.path.remove(str(REPO / "scripts"))
-    assert deploy_gate.deploy_in([["scripts/nightly_hosted.sh", "deploy", "state"]], REPO)
-    assert deploy_gate.deploy_in([["/abs/scripts/nightly_hosted.sh", "refresh", "state"]], REPO)
-    # The #387 security review's M1: starting the workflow by hand is a deploy as well.
-    assert deploy_gate.deploy_in([["gh", "workflow", "run", "nightly-hosted.yml", "--ref", "main"]], REPO)
 
 
 def test_the_kept_state_is_public_so_it_may_hold_nothing_the_public_copy_leaves_out() -> None:

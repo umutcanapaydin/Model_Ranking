@@ -1,11 +1,3 @@
----
-record_type: review
-id: m18-wave-3-rereview
-status: ratified
-seat: independent
-process_version: v6.6
-date: 2026-10-04
----
 # M18-W3 Code Review, round 2: reading the question
 
 **Reviewer:** a second Code-Reviewer seat, fresh eyes. I wrote none of this wave's code, tests or

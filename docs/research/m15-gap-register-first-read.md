@@ -1,10 +1,3 @@
----
-record_type: review
-id: m15-gap-register-first-read
-status: draft
-process_version: v5.0
-date: 2026-09-22
----
 # M15 — the gap register's first read
 
 **Owed by `docs/plans/m15-plan.md` §2 W1 ("whatever it says ... if it is empty, that is a finding

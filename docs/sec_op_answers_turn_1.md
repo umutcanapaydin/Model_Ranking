@@ -1,9 +1,3 @@
----
-record_type: review
-id: sec-op-answers-turn-1
-status: draft
-date: 2026-09-05
----
 # Second-opinion answers — turn 1
 
 ## 0. Scope and method

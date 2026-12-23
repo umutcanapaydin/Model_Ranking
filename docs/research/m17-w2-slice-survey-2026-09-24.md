@@ -1,10 +1,3 @@
----
-record_type: register
-id: m17-w2-slice-survey-2026-09-24
-status: ratified
-process_version: v6.6
-date: 2026-09-24
----
 # M17-W2 — how many models each category slice can rank, measured
 
 **Measured 2026-09-24** with `scripts/survey_boards.py --db advisor.db --slices`, on a copy of the

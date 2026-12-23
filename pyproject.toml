@@ -60,6 +60,8 @@ dev = [
 line-length = 100
 target-version = "py311"
 src = ["src"]                  # seed H.6: src-layout discovery
+# DevFlow's upgrade script is DevFlow's, run once from its tag; it is not held to this project's lint.
+extend-exclude = ["scripts/upgrade_v8.py"]
 
 [tool.ruff.lint]
 # Turkish user-facing strings in the recommendation engine (D-104 explanations)

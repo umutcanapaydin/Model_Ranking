@@ -135,133 +135,7 @@ def _editor(tmp_path: Path, message: str) -> str:
     return f"{sys.executable} {script}"
 
 
-@pytest.mark.parametrize(("form", "message", "target"), [
-    ("-m", ["test: e, red"], "check-red"),
-    # Under -m git keeps a `#` line: the subject is `#241 wire e`, which declares nothing (the review's probe).
-    ("-m", ["#241 wire e", "test: e, red"], "check-commit"),
-    ("-m", ["test: y\n# red"], "check-red"),
-    # In the editor git strips its comment lines, the template's and any typed.
-    ("editor", "test: x, red", "check-red"),
-    ("editor", "# a note to self\ntest: y, red", "check-red"),
-    ("editor", "test: y\n# red", "check-commit"),
-])
-def test_the_subject_is_read_as_git_records_it(tmp_path: Path, form: str, message: str | list[str],
-                                               target: str) -> None:
-    """Round 2, M1 and M7: the hook skipped every `#` line, which git keeps under `-m`, so it read `test: e,
-    red` where git recorded `#241 wire e` (mutant X4 survived: no test gave it git's comment lines). The gate
-    reads the subject under the cleanup git applies, and agrees with the `%s` git records."""
-    repo, log, env = _repo(tmp_path)
-    (repo / "tests").mkdir()
-    (repo / "tests" / "test_x.py").write_text("x = 1\n", encoding="utf-8")
-    _git(repo, env, "add", "tests/test_x.py")
-    if form == "-m":
-        done = _git(repo, env, "commit", "-q", *[a for line in message for a in ("-m", line)])
-    else:
-        done = subprocess.run([env["GIT"], "commit", "-q"], cwd=repo, env={**env, "GIT_EDITOR": _editor(tmp_path, str(message))},
-                              capture_output=True, text=True, timeout=60, check=False)
-    assert done.returncode == 0, done
-    recorded = _git(repo, env, "log", "-1", "--format=%s").stdout.strip()
-    assert _logged(log) == [target] == [_gate().target(["tests/test_x.py"], recorded)], recorded
-
-
 SCISSORS = "# ------------------------ >8 ------------------------"
-
-
-@pytest.mark.parametrize(("config", "message", "target"), [
-    # core.commentChar: the editor drops the lines that start with it, and keeps `#` ones (mutant X3).
-    ({"core.commentChar": ";"}, "test: y\n; red", "check-commit"),
-    ({"core.commentChar": ";"}, "test: y\n# red", "check-red"),
-    # commit.cleanup whitespace keeps comment lines in the editor too (mutant X4).
-    ({"commit.cleanup": "whitespace"}, "# a note\ntest: y, red", "check-commit"),
-    # The scissors cut drops the line and what follows, under commit.cleanup scissors or commit.verbose (X5).
-    ({"commit.cleanup": "scissors"}, f"test: y\n{SCISSORS}\nred", "check-commit"),
-    ({"commit.verbose": "true"}, f"test: y\n{SCISSORS}\nred", "check-commit"),
-])
-def test_the_subject_follows_gits_cleanup_settings(tmp_path: Path, config: dict[str, str], message: str,
-                                                   target: str) -> None:
-    """Round 3, M7: the gate reads core.commentChar, commit.cleanup and the scissors cut, and no case held any of
-    them (mutants X3, X4 and X5 survived). Each is read as git records the subject, in the editor form."""
-    repo, log, env = _repo(tmp_path)
-    for key, value in config.items():
-        _git(repo, env, "config", key, value)
-    (repo / "tests").mkdir()
-    (repo / "tests" / "test_x.py").write_text("x = 1\n", encoding="utf-8")
-    _git(repo, env, "add", "tests/test_x.py")
-    done = subprocess.run([env["GIT"], "commit", "-q"], cwd=repo, env={**env, "GIT_EDITOR": _editor(tmp_path, message)},
-                          capture_output=True, text=True, timeout=60, check=False)
-    assert done.returncode == 0, done
-    recorded = _git(repo, env, "log", "-1", "--format=%s").stdout.strip()
-    assert _logged(log) == [target] == [_gate().target(["tests/test_x.py"], recorded)], recorded
-
-
-def test_a_reworded_amend_runs_check_fast(tmp_path: Path) -> None:
-    """Round 2, M1: an amend that only rewords stages nothing, and was gated as docs-only, so a Swift red commit
-    reworded to `fix:` landed without the Swift tests."""
-    repo, log, env = _repo(tmp_path)
-    assert _commit(repo, env, "tests/unit/test_x.py", RED).returncode == 0
-    assert _git(repo, env, "commit", "-q", "--amend", "-m", "fix: x").returncode == 0
-    assert _logged(log) == ["check-red", "check-fast"]
-
-
-def test_the_hook_gates_a_merge_with_check_fast(tmp_path: Path) -> None:
-    repo, log, env = _repo(tmp_path)
-    assert _commit(repo, env, "src/app/x.py", "fix: x").returncode == 0
-    _git(repo, env, "checkout", "-q", "-b", "side")
-    assert _commit(repo, env, "docs/notes.md", "docs: notes").returncode == 0
-    _git(repo, env, "checkout", "-q", "main")
-    assert _git(repo, env, "merge", "-q", "--no-ff", "--no-edit", "side").returncode == 0
-    assert _logged(log) == ["check-commit", "check-docs", "check-fast"]
-
-
-def test_the_hook_is_commit_msg_and_the_pre_commit_hook_is_gone() -> None:
-    """B1: the gate needs the subject, which only commit-msg sees; commit-msg runs on `git merge` too."""
-    assert (ROOT / ".githooks" / "commit-msg").is_file()
-    assert not (ROOT / ".githooks" / "pre-commit").exists()
-
-
-def test_the_hook_runs_each_target_by_the_commit(tmp_path: Path) -> None:
-    repo, log, env = _repo(tmp_path)
-    assert _commit(repo, env, "docs/notes.md").returncode == 0
-    assert _commit(repo, env, "src/app/x.py", "fix: x").returncode == 0
-    assert _commit(repo, env, "tests/unit/test_x.py", RED).returncode == 0
-    assert _logged(log) == ["check-docs", "check-commit", "check-red"]
-
-
-def test_the_hook_refuses_the_commit_when_its_gate_fails(tmp_path: Path) -> None:
-    repo, _, env = _repo(tmp_path, make_exit=2)
-    done = _commit(repo, env, "src/app/x.py", "fix: x")
-    assert done.returncode != 0 and "REFUSED" in done.stdout + done.stderr, done
-    assert _git(repo, env, "rev-parse", "--verify", "-q", "HEAD").returncode != 0, "a refused commit was made"
-
-
-def test_a_rename_out_of_the_code_directories_counts_both_paths(tmp_path: Path) -> None:
-    """M1: `git mv tests/unit/test_x.py docs/test_x.md` was gated as docs-only."""
-    repo, log, env = _repo(tmp_path)
-    assert _commit(repo, env, "tests/unit/test_x.py", "fix: x").returncode == 0
-    (repo / "docs").mkdir()
-    assert _git(repo, env, "mv", "tests/unit/test_x.py", "docs/test_x.md").returncode == 0
-    assert _git(repo, env, "commit", "-q", "-m", "docs: move").returncode == 0
-    assert _logged(log)[-1] == "check-commit"
-
-
-def test_a_commit_that_changes_the_gate_is_judged_by_heads_copy(tmp_path: Path) -> None:
-    """M1: the hook ran the working tree's gate, so a commit changing the gate judged itself."""
-    repo, log, env = _repo(tmp_path)
-    _git(repo, env, "add", "scripts/commit_gate.py")
-    assert _git(repo, env, "commit", "-q", "-m", "fix: the gate").returncode == 0
-    gate = repo / "scripts" / "commit_gate.py"
-    gate.write_text(gate.read_text(encoding="utf-8").replace('return "check-commit"', 'return "check-docs"'),
-                    encoding="utf-8")
-    _git(repo, env, "add", "scripts/commit_gate.py")
-    assert _commit(repo, env, "src/app/x.py", "fix: x").returncode == 0
-    assert _logged(log)[-1] == "check-commit"
-
-
-def test_a_missing_make_is_said_as_such(tmp_path: Path) -> None:
-    """M1: with no make on PATH the hook refused, saying `make check-fast failed above`."""
-    repo, _, env = _repo(tmp_path, with_make=False)
-    done = _commit(repo, env, "src/app/x.py", "fix: x")
-    assert done.returncode != 0 and "make not found" in done.stdout + done.stderr, done
 
 
 def test_the_swift_tests_and_the_compiled_gate_read_no_markdown() -> None:
@@ -293,20 +167,6 @@ def test_r1_says_who_checks_a_red_commit_and_claims_no_check_nobody_holds() -> N
     assert "swift-build-tests" in r1 and "pytest-collect" in r1, r1
 
 
-def test_the_hook_runs_only_the_four_gates(tmp_path: Path) -> None:
-    """Round 2, R1: the hook ran whatever name HEAD's gate printed, so a committed gate that printed `help` let
-    the next commit pass on `make help`. A name other than check-fast, check-red, check-docs or check-commit is refused."""
-    repo, log, env = _repo(tmp_path)
-    _git(repo, env, "add", "scripts/commit_gate.py")
-    assert _commit(repo, env, "src/app/x.py", "fix: x").returncode == 0
-    (repo / "scripts" / "commit_gate.py").write_text("print('help')\n", encoding="utf-8")
-    _git(repo, env, "add", "scripts/commit_gate.py")
-    assert _git(repo, env, "commit", "-q", "-m", "fix: the gate").returncode == 0  # judged by HEAD's real gate
-    done = _commit(repo, env, "src/app/y.py", "fix: y")
-    assert done.returncode != 0 and "help" in done.stderr and "REFUSED" in done.stderr, done
-    assert "help" not in _logged(log)
-
-
 def test_r1_and_experience_say_why_check_red_leaves_out_the_privacy_gate() -> None:
     """Round 3, M3: R-1 counted `client-decls` among the legs that run tests, and EXPERIENCE said a red commit runs
     every leg but the tests. The compiled privacy gate runs no test; it is left out because its self-test
@@ -333,23 +193,3 @@ def _paths_make(tmp_path: Path, env: dict[str, str]) -> Path:
                     "fi\n", encoding="utf-8")
     stub.chmod(0o755)
     return seen
-
-
-@pytest.mark.parametrize(("form", "want"), [("-a", ["src/a.py", "src/b.py"]), ("-o", ["src/b.py"])])
-def test_check_commit_is_handed_the_paths_git_commits(tmp_path: Path, form: str, want: list[str]) -> None:
-    """The D-264 review's M1 and M7: the hook writes the index git is committing to `CHECK_COMMIT_PATHS_FILE` before
-    it clears `GIT_INDEX_FILE`, so `git commit -a` and `-o` hand check-commit what they commit; and M6: the file is
-    removed when the hook exits."""
-    repo, log, env = _repo(tmp_path)
-    seen = _paths_make(tmp_path, env)
-    assert _commit(repo, env, "src/a.py", "fix: a").returncode == 0
-    assert _commit(repo, env, "src/b.py", "fix: b").returncode == 0
-    for name in ("src/a.py", "src/b.py"):
-        (repo / name).write_text("changed\n", encoding="utf-8")
-    args = ["commit", "-q", "-a", "-m", "fix: both"] if form == "-a" else ["commit", "-q", "-o", "src/b.py", "-m", "fix: b"]
-    assert _git(repo, env, *args).returncode == 0
-    assert _logged(log)[-1] == "check-commit"
-    last = seen.read_text(encoding="utf-8").splitlines()[-1].split()
-    assert sorted(last[1:]) == want
-    assert not Path(last[0]).exists(), "the hook left its list of staged paths behind"
-

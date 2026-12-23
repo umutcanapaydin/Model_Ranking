@@ -1,32 +1,29 @@
 # Release <version> — <YYYY-MM-DD>
 
-<!-- Copy to `docs/releases/<version>.md` at the end of `/going-live`, on the `release/<version>` branch,
-     beside the release verdicts. It is what a person -- the customer, a teammate, the owner a month
-     later -- reads to learn what this build is. The owner tags the release and publishes it from this
-     file (`docs/owner-actions.md` carries the command). Written for people: behaviour, not commits. -->
+<!-- Copy to `docs/releases/<version>.md` on the `release/<version>` branch (`/going-live`). Written for
+     people: what a user notices, not commits. The owner tags and publishes from this file. -->
 
 **Build:** `<the tag or git SHA that /health reports>` · **Target:** `<environment>`
 
-## What changed
+## Device checklist — the owner walks this; the release is out when it is done
 
-<!-- One bullet per behaviour a person can notice, with its issue. -->
-- <what a user can now do, or no longer meets> (#<issue>)
+<!-- At most ten lines. Each: what to do on the device or browser, and what should happen. -->
+- [ ] <do this> → <expect that> (#<issue>)
 
 ## Database
 
-<none | each migration, and how it runs -- automatically at boot, or by a named command>
+<none | each migration, and how it runs>
 
 ## Dependencies
 
 <none | each pin that changed, from -> to, and why>
 
-## Verdicts
+## Review
 
-- Security: `docs/reviews/<release-security.md | m<N>-security.md>`, reviewed head `<sha>`
-- Tester: `docs/reviews/<release-tester.md | m<N>-tester.md>`, reviewed head `<sha>`
-- `make deploy-check`: <the two lines it printed>
+`docs/reviews/release-<version>-tester.md`, `docs/reviews/release-<version>-security.md` — reviewed head
+`<sha>`; MINOR findings are in the release PR body.
 
 ## Rollback
 
-`<the brief's Rollback command, or "none: <why>">` -- and what a rollback leaves behind (a migration
-that does not reverse, a cache to clear).
+`<the brief's Rollback command, or "none: <why>">` — what it leaves behind (a migration that does not
+reverse, a cache to clear), and what happened if it ran.

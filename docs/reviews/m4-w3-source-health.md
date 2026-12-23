@@ -1,9 +1,3 @@
----
-record_type: register
-id: m4-w3-source-health
-status: ratified
-date: 2026-08-15
----
 # M4-W3 — Source health, plan coverage, and the fresh-benchmark investigation
 
 ## 1. What is now measured (REQ-SUB-005, REQ-ING-011)
