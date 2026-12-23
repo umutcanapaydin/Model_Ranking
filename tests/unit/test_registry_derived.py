@@ -327,3 +327,9 @@ def test_a_family_word_names_its_vendor_at_the_start_of_a_word_as_ids_spell_it()
     match missed them and let a resold model through as the maker's."""
     assert registry.named_vendors("zai-glm5.3-air") == frozenset({"Zhipu"})
     assert registry.named_vendors("qwen3-coder") == frozenset({"Alibaba"})
+
+
+def test_a_bedrock_route_to_amazon_ergo_is_the_ergo_the_board_scores() -> None:
+    """#657: Terminal-Bench's `bedrock/global.amazon.ergo-1.0` kept Amazon's head (its family list named only Nova
+    and Titan), so Ergo 1.0 was served twice, once as the lower-case `amazon.ergo1.0`."""
+    assert _id("bedrock/global.amazon.ergo-1.0") == _id("ergo-1.0")
