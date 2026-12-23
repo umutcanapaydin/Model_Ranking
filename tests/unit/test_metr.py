@@ -243,3 +243,18 @@ def test_a_file_nested_past_the_recursion_limit_fails_the_source() -> None:
 
     with pytest.raises(SourceError):
         _parse("[" * 5_000)
+
+
+@pytest.mark.xfail(strict=True, reason="release-1.2.0-metr-tester B1: METR's rows are undated, so `_stale_notice` is None")
+def test_long_tasks_answer_discloses_that_metrs_board_is_old(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """covers REQ-REC-006, D-268: METR's page says it is no longer updated (newest model 2026-05-08, over 90 days
+    before the artifact's anchor); the answer must say the board is old, not present it as current. Fails today."""
+    from fastapi.testclient import TestClient
+
+    db = tmp_path / "pipeline.db"
+    _seeded_with_metr(db)
+    monkeypatch.setenv("MODEL_RANKING_DB", str(db))
+    from app.adapter import main as adapter
+
+    answer = TestClient(adapter.app).get("/v1/recommendations", params={"task": "long-tasks"}).json()
+    assert answer["answers"][0]["stale_notice"], "an old board is served with no age notice"
