@@ -486,6 +486,36 @@ final class BudgetIsSentTests: OfflineTestCase {
                        "the request carries something other than the two things it should")
     }
 
+    /// #650 (1.2): the budget the question named, read through the router, is the one the engine is
+    /// asked for, and it is the engine's id, never the words.
+    func testTheBudgetTheQuestionNamedIsWhatTheEngineIsAsked() async throws {
+        let json = #"{"budgets": [{"id": "low", "blended_cap_per_m": 2.0}, {"id": "medium", "blended_cap_per_m": 8.0},"#
+            + #"{"id": "unlimited", "blended_cap_per_m": null}]}"#
+        let options = try JSONDecoder().decode(BudgetList.self, from: Data(json.utf8)).budgets
+        let router = TieredRouter(model: nil, similarity: AnsweringWordingTier(surface: "coding"))
+        for (question, budget) in [("kodlama için ucuz bir model", "low"), ("coding, under $5 per million tokens", "medium"),
+                                   ("best model for coding", "unlimited")] {
+            let outcome = await router.route(question, within: ["coding"], budgets: options)
+            let sent = await query(task: outcome.categoryID, budget: outcome.budget.id)
+            XCTAssertEqual(sent, ["task": "coding", "budget": budget], question)
+        }
+    }
+
+    /// #650: the budgets are asked with nothing, as the surfaces are, and read as the engine serves them.
+    func testTheBudgetsAreAskedWithNothingAndReadAsServed() async throws {
+        StubProtocol.lastRequestedURL = nil
+        StubProtocol.outcome = .success((200, Data(#"{"api_version": "v1", "budgets": [{"id": "low", "blended_cap_per_m": 2.0},"#
+            .utf8) + Data(#"{"id": "unlimited", "blended_cap_per_m": null}]}"#.utf8)))
+
+        let budgets = try await client().budgets()
+
+        XCTAssertEqual(budgets.map(\.id), ["low", "unlimited"])
+        XCTAssertEqual(budgets.map(\.blendedCapPerM), [2.0, nil])
+        let url = try XCTUnwrap(StubProtocol.lastRequestedURL)
+        XCTAssertEqual(url.path, "/v1/budgets")
+        XCTAssertNil(url.query)
+    }
+
     func testNothingTheReaderTypedIsEverSent() async {
         // REQ-RTR-004, re-asserted here because the budget picker is the first new control to
         // touch this request since the router was built. D-104's boundary is that the typed
