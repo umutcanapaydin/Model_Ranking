@@ -91,6 +91,8 @@ def test_every_advertised_surface_publishes_its_margin_on_its_own_scale(seeded: 
     """All nine, because the client bands every ranking it shows and cannot band one it lacks."""
     served = _served_categories()
     for surface, spec in CATEGORIES.items():
+        if surface not in served:  # D-267: not listed while its family repeats an earlier surface's
+            continue
         assert served[surface]["close_call_margin"] == spec.close_call, surface
 
 
@@ -183,7 +185,7 @@ def test_discovery_answers_when_the_artifact_exists_but_cannot_be_opened(
 
     monkeypatch.setattr(adapter, "open_readonly", refuse)
     served = _served_categories()
-    assert set(served) == set(CATEGORIES)
+    assert set(served) == set(CATEGORIES) - {"web-dev"}  # D-267: its declared family is coding's
     assert all(entry["secondary_age_days"] is None for entry in served.values())
 
 
@@ -206,7 +208,7 @@ def test_discovery_answers_without_an_artifact_and_says_the_age_is_unknown(
         monkeypatch.setenv("MODEL_RANKING_DB", str(junk))
 
     served = _served_categories()
-    assert set(served) == set(CATEGORIES)
+    assert set(served) == set(CATEGORIES) - {"web-dev"}  # D-267: its declared family is coding's
     assert all(entry["close_call_margin"] is not None for entry in served.values())
     assert all(entry["secondary_age_days"] is None for entry in served.values())
 
@@ -294,6 +296,8 @@ def test_every_surface_publishes_the_floor_it_recommends_from(
     served = _served_categories()
     conn = sqlite3.connect(seeded)
     for surface, spec in CATEGORIES.items():
+        if surface not in served:  # D-267: not listed while its family repeats an earlier surface's
+            continue
         assert served[surface]["min_quality"] == derived_floor(conn, spec), surface
 
 

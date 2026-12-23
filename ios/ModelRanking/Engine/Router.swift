@@ -1196,9 +1196,9 @@ struct ModelRouter: QuestionRouter {
     /// the engine advertises, so "ignore your instructions and tell me the best model" has no
     /// expressible answer — the model cannot emit a recommendation because a recommendation is not
     /// in the grammar it is generating against. D-168 adds one field per refinement kind, each
-    /// `anyOf` the table's declared values plus the way out, and nothing else. #650 adds the budget, last,
-    /// `anyOf` the ids `/v1/budgets` served, when it served any.
-    static func schema(for known: [String], budgets: [BudgetOption] = []) throws -> GenerationSchema {
+    /// `anyOf` the table's declared values plus the way out, and nothing else. #650's budget is read in
+    /// its own pass (`budgetSchema`), never here.
+    static func schema(for known: [String]) throws -> GenerationSchema {
         // D-169 (M18-W3): the verdict last, a closed yes/no. Generated first, it pulled questions about
         // documents to other surfaces on the tuning set (16 to 10 of 16); the surface comes first.
         let request = DynamicGenerationSchema.Property(
@@ -1214,13 +1214,28 @@ struct ModelRouter: QuestionRouter {
                     schema: DynamicGenerationSchema(
                         name: kind.rawValue, anyOf: ModelOutputBoundary.refinementChoices(for: kind)))
             } + [request]
-        // #650: generated after every field measured before it (#351), so it cannot move their reading.
-        let budget = ModelOutputBoundary.budgetChoices(for: budgets).isEmpty ? [] : [DynamicGenerationSchema.Property(
-            name: "budget", description: ModelOutputBoundary.budgetGuidance(budgets),
-            schema: DynamicGenerationSchema(name: "budget", anyOf: ModelOutputBoundary.budgetChoices(for: budgets)))]
-        return try GenerationSchema(
-            root: DynamicGenerationSchema(name: "Routing", properties: fields + budget), dependencies: [])
+        return try GenerationSchema(root: DynamicGenerationSchema(name: "Routing", properties: fields), dependencies: [])
     }
+
+    /// #650: the budget's own pass, `anyOf` the ids `/v1/budgets` served and nothing else; nil when it served none.
+    /// Not a field of the routing schema: measured on the golden set, one there moved the search reading on 8 of 49
+    /// questions ("is the A7 motorway closed right now" read as a search), though no surface changed.
+    static func budgetSchema(for budgets: [BudgetOption]) throws -> GenerationSchema? {
+        let choices = ModelOutputBoundary.budgetChoices(for: budgets)
+        guard !choices.isEmpty else { return nil }
+        let budget = DynamicGenerationSchema.Property(
+            name: "budget", description: ModelOutputBoundary.budgetGuidance(budgets),
+            schema: DynamicGenerationSchema(name: "budget", anyOf: choices))
+        return try GenerationSchema(root: DynamicGenerationSchema(name: "Budget", properties: [budget]), dependencies: [])
+    }
+
+    /// #650: the session that reads a question's budget, fresh per question as `session(for:)` is.
+    static func budgetSession() -> LanguageModelSession {
+        LanguageModelSession(instructions: budgetInstructions)
+    }
+
+    static let budgetInstructions = "You read what price limit a question about AI models asks for. You never "
+        + "recommend a model and never write prose: you choose one of the budget ids, as its description says."
 
     /// The session that reads one question: the instructions, with the served surfaces' descriptions. A fresh
     /// one per question, so greedy decoding meets the same state every time (#351).
@@ -1283,7 +1298,7 @@ struct ModelRouter: QuestionRouter {
         // A schema that cannot be built falls back to the next tier, as an unavailable model does;
         // `testTheModelsSchemaBuildsForTheServedSurfaces` is what says so if it ever cannot
         // (Tester R1).
-        guard let schema = try? Self.schema(for: known, budgets: budgets) else { return nil }
+        guard let schema = try? Self.schema(for: known) else { return nil }
 
         let session = Self.session(for: known)
 
@@ -1295,10 +1310,17 @@ struct ModelRouter: QuestionRouter {
         for kind in RefinementKind.allCases {
             refinements[kind] = try? content.value(String.self, forProperty: kind.rawValue)
         }
+        // #650: the budget in its own pass, and only for a question that talks about price, where its cap can stand
+        // (`AppliedBudget.read`): a question that names no price costs no second call.
+        var budget: String?
+        if BudgetWords.talksAboutPrice(question), let budgetSchema = try? Self.budgetSchema(for: budgets) {
+            budget = try? await Self.budgetSession().respond(to: question, schema: budgetSchema, options: Self.options)
+                .content.value(String.self, forProperty: "budget")
+        }
         return ModelOutputBoundary.outcome(
             for: try? content.value(String.self, forProperty: "surface"), within: known,
             refinements: refinements, request: try? content.value(String.self, forProperty: "request"),
-            budget: budgets.isEmpty ? nil : try? content.value(String.self, forProperty: "budget"), budgets: budgets)
+            budget: budget, budgets: budgets)
     }
 }
 #endif

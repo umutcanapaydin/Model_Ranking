@@ -66,6 +66,8 @@ def client(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> TestClien
 def test_the_categories_name_each_surfaces_family(client: TestClient) -> None:
     served = {c["id"]: c for c in client.get("/v1/categories").json()["categories"]}
     for surface in CATEGORIES:
+        if surface not in served:  # D-267: not listed while its family repeats an earlier surface's
+            continue
         assert served[surface]["boards"] == list(families.FAMILIES[surface]), surface
         assert served[surface]["boards"][0] == served[surface]["primary_board"], surface
 
@@ -267,4 +269,6 @@ def test_the_categories_name_the_board_a_refinement_replaces(client: TestClient)
     or `null` where no refinement refines it."""
     served = {c["id"]: c for c in client.get("/v1/categories").json()["categories"]}
     for surface in CATEGORIES:
+        if surface not in served:  # D-267: not listed while its family repeats an earlier surface's
+            continue
         assert served[surface]["refined_board"] == families.REFINED_BOARD.get(surface), surface
