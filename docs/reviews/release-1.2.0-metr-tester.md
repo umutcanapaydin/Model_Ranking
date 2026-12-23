@@ -1,8 +1,8 @@
 # Tester review — 1.2.0 METR engine change (#615)
 
-**Reviewed head:** 948a1dbbfba7c1e38ab07801a6ccbc0843441ed5
+**Reviewed head:** 9c0b13d7818b408a626452a54372f4e4f190fadd
 **Independent:** yes
-**Verdict:** BLOCKING
+**Verdict:** MINOR
 **Range:** release/1.2.0..enhancement/issue-615-metr
 
 ## Criteria
