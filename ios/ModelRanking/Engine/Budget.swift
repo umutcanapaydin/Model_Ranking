@@ -112,7 +112,8 @@ struct AppliedBudget: Equatable {
                      options: [BudgetOption]) -> AppliedBudget {
         let amounts = BudgetWords.amounts(question)
         let cheap = BudgetWords.asksCheap(question)
-        let asked = !amounts.isEmpty || cheap || (model?.capped ?? false)
+        let talksPrice = BudgetWords.talksAboutPrice(question)
+        let asked = !amounts.isEmpty || cheap || (talksPrice && (model?.capped ?? false))
         guard !options.isEmpty else { return asked ? uncapped(.unreadable, options) : .unlimited }
         for amount in amounts {
             if case let .perMillion(value) = amount {
@@ -125,7 +126,9 @@ struct AppliedBudget: Equatable {
         for amount in amounts {
             if case let .monthly(value) = amount { return uncapped(.monthly(value), options) }
         }
-        if tier == .model, let model, model.capped { return model }
+        // Golden rule 2: the model reads which budget; measured, it also set one on 50 of 52 questions
+        // that name no price, so its cap stands only where the question talks about price at all.
+        if tier == .model, talksPrice, let model, model.capped { return model }
         if tier != .model, cheap, let option = tightest(options, atLeast: nil), let cap = option.blendedCapPerM {
             return AppliedBudget(id: option.id, cap: cap, source: .words)
         }
@@ -171,6 +174,13 @@ enum BudgetWords {
         "kısıtlı butce", "butcem az", "butcem kisitli", "butcem kısıtlı",
     ]
 
+    /// Words that talk about price at all, cheap or not, folded and matched from a word's start: the
+    /// question a model's budget may be read from.
+    static let priceWords = [
+        "cost", "price", "pricing", "afford", "budget", "expensive", "money", "spend", "pay", "fee", "free",
+        "fiyat", "pahali", "butce", "para ", "paraya", "parasi", "maliyet", "ucret", "odeme", "masraf",
+    ]
+
     /// What follows or precedes an amount to make it a price per million tokens, or per month.
     static let perMillionWords = ["million", "milyon", "1m", "mtok"]
     static let monthlyWords = ["month", "/mo", "subscription", " aylik", " aylık", " ayda", "/ay", " her ay", " abonelik"]
@@ -196,6 +206,13 @@ enum BudgetWords {
     static func asksCheap(_ question: String) -> Bool {
         let text = folded(question)
         return cheapWords.contains { text.contains(" " + folded($0).trimmingCharacters(in: .whitespaces)) }
+    }
+
+    /// Whether the question talks about price: a cheap word, a price word or a dollar amount.
+    static func talksAboutPrice(_ question: String) -> Bool {
+        let text = folded(question)
+        return asksCheap(question) || !amounts(question).isEmpty
+            || priceWords.contains { text.contains(" " + $0) }
     }
 
     /// Every dollar amount in the question, in order, with what it is per.
