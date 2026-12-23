@@ -7610,7 +7610,7 @@ family, and the served cards and family.
 publishing for 90 days, the phone weighs boards by age itself (#650), or `agentic-coding` and `computer-use`, which now
 combine the same two boards into the same list, are merged or given different families (1.2).
 
-## D-266 — DevFlow v8.0: the night deploys `main` with no release-verdict gate; four invariant clauses retire with the v7 tools that held them
+## D-266 — DevFlow v8.0: the night deploys `main` with no release-verdict gate; the invariant clauses that guarded only v7's process retire with its tools
 
 **Owner ruling:** 2026-12-23, in session *(translated)*: "move to v8.0" (the upgrade), then, asked how the invariants the
 deleted v7 tools held should go and what the night should do without the deploy gate: "retire the invariants" and "drop
@@ -7626,20 +7626,23 @@ clauses of `docs/security-invariants.md` were held by the deleted tools.
    it ships the prepared copy as before (D-217 clauses 5 and 6 stand). Supersedes D-217 clause 4. Since the night ships
    whatever `main` holds, a code change gets `/going-live`'s review (the Security-Reviewer and the Tester on the
    release's diff) before the owner merges it.
-2. **Retired:** INV-14 (every GitHub Action pinned to a commit SHA; held by `conformance/test-action-pins.py`) and
-   INV-83 (a change to `src/app/clients` is HIGH; held by `scripts/wave_check.py`).
-3. **Narrowed:** INV-80 keeps the audit of every lock and drops "every declared dependency exists on PyPI and is not
-   brand new" (`make slopsquat`). INV-82 keeps what DevFlow v8.0's guard refuses (a destructive git command, a recursive
+2. **Retired:** INV-83 (a change to `src/app/clients` is HIGH; held by `scripts/wave_check.py`): it routed a review.
+3. **Kept, rebuilt here** (the owner's direction on the upgrade PR, 2026-12-23 *(translated)*: "an invariant that
+   protects the product, not the process, is not retired"): INV-14, every GitHub Action pinned to a commit SHA, now
+   `tests/unit/test_action_pins.py` (the night deploys the engine with the repository's Fly token, so a moved tag
+   reaches users); and INV-80's second half, every declared dependency exists on PyPI and is not brand new, now
+   `make slopsquat` with `scripts/slopsquat_check.py` restored without v7's ledger (the serving image installs them).
+4. **Narrowed:** INV-82 keeps what DevFlow v8.0's guard refuses (a destructive git command, a recursive
    `rm` outside scratch, a push to the default branch, `--no-verify`), with no test in this repository; v7's bounded
    reading and its tests go. INV-54 drops "any change to `data/accepted-cuts.yaml` goes to a security review"
    (D-221 clause 4, held by `make review-need`), which it supersedes.
-4. The tests of the deleted tools are deleted with them; the upgrade's pull request lists each file.
+5. The tests of the deleted tools are deleted with them; the upgrade's pull request lists each file.
 
 **Rationale.** The owner's ruling: v8.0 keeps three rules and a floor, and a check whose tool is gone is either rebuilt
 or retired; the owner chose to retire them rather than rebuild them in this repository.
 
-**Mitigation if violated:** nothing now stops an unpinned Action, a brand-new or misspelt dependency name in
-`pyproject.toml`, or a change to the cuts file reaching `main` without a review, and a code merge reviewed after it
+**Mitigation if violated:** nothing now stops a change to `src/app/clients` or to the cuts file reaching `main`
+without a security review of its own, and a code merge reviewed after it
 merged has already been live for a night. What still holds: GitHub's branch protection on `main`, the hash-checked
 locks and their audit (`make deps`, CI's `dep-audit`), the guard's refusals, and the owner's merge.
 

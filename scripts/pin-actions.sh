@@ -3,7 +3,7 @@
 #
 # WHY. A tag is mutable by whoever owns the action's repository. `gitleaks/gitleaks-action@v2` is the
 # secret scanner; `anthropics/claude-code-action@v1` sits beside `ANTHROPIC_API_KEY` and
-# `contents: write`. `conformance/test-action-pins.py` fails on any action not pinned to a SHA.
+# `contents: write`. `tests/unit/test_action_pins.py` fails on any action not pinned to a SHA (INV-14).
 #
 # TWO BUGS THIS FILE IS THE REPAIR OF, both in its own first version, both found by running it:
 #

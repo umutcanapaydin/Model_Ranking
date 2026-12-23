@@ -32,6 +32,7 @@ only and makes no network call.
 | `nightly_hosted.sh` | the owner's `nightly-hosted.yml` | the night's refresh, its token-free preparation, and the deploy of the prepared copy |
 | `simulator_session.sh` | by hand | a development engine, build and simulator until Ctrl-C; `ios/app.sh` (the simulator only, against `make run`) is the path the owner's steps use |
 | `runner_verdict.sh` | sourced by `runner` | how a leg is recorded, skipped, and what the run may claim (REQ-FIX-004) |
+| `slopsquat_check.py` | `make slopsquat`; CI's install-and-governance job | INV-80: every declared dependency exists on PyPI and is not brand new; offline is CANNOT RUN, never clean (D-266) |
 
 The refresh runs in the hosted night (`nightly_hosted.sh`, D-217); this repository installs no other refresher
 (D-173 clause 7).

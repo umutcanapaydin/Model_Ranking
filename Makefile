@@ -294,3 +294,10 @@ smoke-deps:  ## invoke EACH external dependency for real and inspect the RESULT
 	  exit 1; }
 	@bash docs/smoke-deps.sh
 
+
+# INV-80's second half, kept through the DevFlow v8.0 upgrade (D-266, as amended): every DECLARED dependency exists
+# on PyPI and its first release is 90 days old or more. It reads the network, so it is not a leg of the offline
+# `make gate`; CI's install-and-governance job runs it on every pull request.
+.PHONY: slopsquat
+slopsquat:  ## declared dependencies exist on PyPI and are not brand new (offline = non-zero, never clean)
+	$(PY) -B scripts/slopsquat_check.py
