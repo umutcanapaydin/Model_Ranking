@@ -283,7 +283,10 @@ def test_every_surface_the_engine_advertises_has_a_routing_hint() -> None:
         "route a question there"
     )
 
-    stale = sorted(hints - set(CATEGORIES))
+    # #615: app 1.2 ships its `long-tasks` hint before the engine serves the surface, because the night deploys
+    # main to build 9, which cannot name or route it. The METR engine change removes this entry when it serves it.
+    pending_engine = {"long-tasks"} - set(CATEGORIES)
+    stale = sorted(hints - set(CATEGORIES) - pending_engine)
     assert not stale, (
         f"the router describes {stale}, which the engine does not serve; a hint outliving its "
         "surface is how the closed set stops being closed"

@@ -97,8 +97,3 @@ def test_the_refresh_record_forgets_a_removed_sources_last_arrival(tmp_path: Pat
     assert METR not in record["sources_last_ok"]
     assert METR not in record["silent"]
     assert "arena" in record["silent"], "a declared source's silence is still named"
-
-
-def test_the_app_neither_routes_to_nor_names_long_tasks() -> None:
-    for path in ("ios/ModelRanking/Engine/Router.swift", "ios/ModelRanking/Engine/Language.swift"):
-        assert "long-tasks" not in (ROOT / path).read_text(encoding="utf-8"), path
