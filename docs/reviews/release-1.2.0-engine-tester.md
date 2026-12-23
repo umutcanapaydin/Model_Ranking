@@ -1,6 +1,6 @@
 # Tester review — release 1.2.0, engine change set
 
-**Reviewed head:** HEADSHA
+**Reviewed head:** 17d570e138bd539610839bd930cb2bfe428b445e
 **Independent:** yes
 **Verdict:** PASS with MINOR
 **Range:** f66679f..c05281b (+ the test added here)
