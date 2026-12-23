@@ -64,7 +64,9 @@ def test_each_model_is_a_row_at_its_fifty_percent_horizon_in_minutes_and_undated
     {"metrics": {"p50_horizon_length": {}}},
     {"metrics": {}},
     {"metrics": {"p50_horizon_length": {"estimate": True}}},
-], ids=["negative", "text", "no-estimate", "no-horizon", "a-bool"])
+    # release-1.2.0-metr-security M1: an integer past a float's range raised OverflowError and stopped the night.
+    {"metrics": {"p50_horizon_length": {"estimate": int("9" * 400)}}},
+], ids=["negative", "text", "no-estimate", "no-horizon", "a-bool", "past-a-float"])
 def test_a_model_without_a_usable_horizon_is_skipped_and_counted(change: dict[str, object]) -> None:
     import yaml
 
