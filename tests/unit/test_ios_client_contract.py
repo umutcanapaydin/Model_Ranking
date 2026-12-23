@@ -234,15 +234,11 @@ def test_no_held_out_question_is_written_into_the_code_or_its_tests() -> None:
     assert not found, f"held-out questions written into code, tests or tuning sets (file, length): {found}"
 
 
-#: #272 (D-198 clause 2): each live set's matches in a record older than the set, by file and count, measured
-#: 2026-10-14. The questions are not printed. `m21-wave-2-review.md` (M21-W2) quotes the probe questions it
-#: ran, and the seat that wrote `reading_heldout_m22` repeated three of them; `m20-wave-3-review.md` holds
-#: one more, found once the scan read a record's wrapped lines and backticks (the hardening review's M3).
-#: The set's overlap with published text, not a leak from it.
-HELD_OUT_PUBLISHED_OVERLAP: dict[str, dict[str, int]] = {
-    "reading_heldout_m22_questions.json": {"docs/reviews/m20-wave-3-review.md": 1,
-                                           "docs/reviews/m21-wave-2-review.md": 3},
-}
+#: #272 (D-198 clause 2): each live set's matches in a record older than the set, by file and count. The
+#: questions are not printed. Empty since the DevFlow v8.0 upgrade (D-266) deleted the two review records that
+#: held the overlap (`docs/reviews/m20-wave-3-review.md`: 1, `m21-wave-2-review.md`: 3, measured 2026-10-14),
+#: so no record under docs/ may hold a live set's question now.
+HELD_OUT_PUBLISHED_OVERLAP: dict[str, dict[str, int]] = {}
 
 
 def _leak_scan_docs(root: pathlib.Path) -> dict[str, str]:

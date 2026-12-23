@@ -6,9 +6,9 @@ Every question is made up, never a held-out one."""
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
-import types
 from pathlib import Path
 
 import pytest
@@ -16,27 +16,32 @@ import pytest
 from tests import skips
 from tests.unit import test_ios_client_contract as contract
 from tests.unit import test_router_hints as hints
-from tests.unit.test_language_rule_escapes import _flagged
 from tests.unit.test_swift_reads import pin_files, swift_reads
-from tests.unit.test_wave_check_backlog_order import DECISIONS, WITH_D2, _branch
-from tests.unit.test_wave_check_m21_rules import _commit, _git, _module
 
 # --- D-198 clause 1 (#271): L1 decodes escapes ------------------------------------------------------------
 
 
-def test_l1_reads_an_escape_in_either_case_and_an_escaped_backslash_as_text(tmp_path: Path) -> None:
-    """T1 (faults A04, A07, A08): JSON's `\\uXXXX` and Swift's `\\u{...}` take hex digits in either case,
-    and the wave's tests wrote JSON's in lower case and Swift's in upper case only. Swift's escaped
-    backslash is text, as JSON's is."""
-    flagged = _flagged(tmp_path, {
-        "upper.json": '["bu bir \\u015Fey"]\n',
-        "Lower.swift": 'let line = "bu bir \\u{15f}ey"\n',
-        "Literal.swift": 'let text = "a backslash then u{15F}: \\\\u{15F}"\n',
-    })
-    assert flagged == {"upper.json", "Lower.swift"}, flagged
-
-
 # --- D-198 clause 2 (#272): the record scan and the age of an overlap ---------------------------------------
+
+def _git(root: Path, *args: str, date: str = "2026-10-10T12:00:00") -> str:
+    """Copied from test_wave_check_m21_rules.py, deleted by D-266."""
+    env = {**os.environ, "GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date, "GIT_AUTHOR_NAME": "t",
+           "GIT_AUTHOR_EMAIL": "t@example.invalid", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid"}
+    done = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, env=env, timeout=30,
+                          check=True)
+    return done.stdout.strip()
+
+
+def _commit(root: Path, message: str, date: str, files: dict[str, str]) -> str:
+    """Copied from test_wave_check_m21_rules.py, deleted by D-266."""
+    for rel, text in files.items():
+        path = root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-q", "-m", message, date=date)
+    return _git(root, "rev-parse", "--short", "HEAD")
+
 
 
 def test_a_held_question_is_found_whatever_its_own_spacing() -> None:
@@ -85,100 +90,6 @@ def test_the_git_history_need_holds_only_in_a_whole_history(tmp_path: Path, monk
 
 
 # --- D-198 clause 3 (#274): a backlog wave's decision comes before its code --------------------------------
-
-
-@pytest.mark.parametrize("rel", ["runner/run.sh", "requirements/main.txt", "schemas/record.json", "stack.mk"])
-def test_a_backlog_adr_beside_any_backlog_code_path_is_refused(tmp_path: Path, rel: str) -> None:
-    """T5 (faults D02 to D05): `BACKLOG_CODE` names nine paths, and the wave's tests planted five of them."""
-    root = _branch(tmp_path)
-    _commit(root, "rule and build", "2026-10-10T13:00:00", {"docs/decisions.md": WITH_D2, rel: "x\n"})
-    problems, _ = _module("wave_check").branch_adr_problems(root)
-    assert any("D-2" in p for p in problems), (rel, problems)
-
-
-def test_a_backlog_branch_that_adds_a_record_or_edits_an_old_close_is_still_read(tmp_path: Path) -> None:
-    """T6 (faults D08, D09): the rule leaves a range to the close only when it ADDS a milestone close. A
-    backlog wave adds its review records, and may edit a close already merged; neither is a close of its own."""
-    root = _branch(tmp_path / "record")
-    _commit(root, "rule, code and a review", "2026-10-10T13:00:00",
-            {"docs/decisions.md": WITH_D2, "src/app/other.py": "x = 2\n", "docs/reviews/backlog-x-review.md": "r\n"})
-    assert any("D-2" in p for p in _module("wave_check").branch_adr_problems(root)[0])
-
-    root = tmp_path / "close" / "repo"
-    root.mkdir(parents=True)
-    _git(root, "init", "-q", "-b", "main")
-    _commit(root, "base", "2026-10-01T12:00:00", {"docs/decisions.md": DECISIONS, "src/app/other.py": "x = 1\n",
-                                                  "docs/plans/m30-wave-1-close.md": "close\n"})
-    _git(root, "update-ref", "refs/remotes/origin/main", "main")
-    _git(root, "checkout", "-q", "-b", "wave/backlog-y")
-    _commit(root, "rule and code, and a fix to an old close", "2026-10-10T13:00:00",
-            {"docs/decisions.md": WITH_D2, "src/app/other.py": "x = 2\n", "docs/plans/m30-wave-1-close.md": "fixed\n"})
-    assert any("D-2" in p for p in _module("wave_check").branch_adr_problems(root)[0])
-
-
-def test_a_backlog_adr_after_a_test_commit_that_cites_it_is_refused(tmp_path: Path) -> None:
-    """T7 (fault D10): a commit that cites the decision is too early if it changes any backlog code path,
-    tests included, not only the code a milestone close reads."""
-    root = _branch(tmp_path)
-    _commit(root, "test under D-2", "2026-10-10T13:00:00", {"tests/unit/test_two.py": "def test_two():\n    pass\n"})
-    _commit(root, "docs: the rule", "2026-10-10T14:00:00", {"docs/decisions.md": WITH_D2})
-    problems, _ = _module("wave_check").branch_adr_problems(root)
-    assert any("D-2" in p for p in problems), problems
-
-
-def test_a_backlog_adr_after_unrelated_code_passes(tmp_path: Path) -> None:
-    """T8 (fault D12): a backlog wave has no plan, so only a code commit that cites its decision comes too
-    early. Another fix's commit before it does not."""
-    root = _branch(tmp_path)
-    _commit(root, "an unrelated fix", "2026-10-10T13:00:00", {"src/app/other.py": "x = 2\n"})
-    _commit(root, "docs: the rule", "2026-10-10T14:00:00", {"docs/decisions.md": WITH_D2})
-    _commit(root, "code under D-2", "2026-10-10T15:00:00", {"src/app/other.py": "x = 3\n"})
-    assert _module("wave_check").branch_adr_problems(root) == ([], None)
-
-
-def test_a_branch_with_no_merge_base_says_the_rule_read_nothing(tmp_path: Path) -> None:
-    """T14 (fault D16): with no merge base, the rule reads nothing and must say so (D-192 clause 2); the wave's
-    tests held only the skip with no `origin/main`. Here `origin/main` is a history unrelated to the branch."""
-    root = _branch(tmp_path)
-    _commit(root, "rule and code", "2026-10-10T13:00:00", {"docs/decisions.md": WITH_D2, "src/app/other.py": "x = 2\n"})
-    _git(root, "checkout", "-q", "--orphan", "elsewhere")
-    _git(root, "rm", "-rfq", ".")
-    _commit(root, "an unrelated history", "2026-10-10T14:00:00", {"a.txt": "a\n"})
-    _git(root, "update-ref", "refs/remotes/origin/main", "elsewhere")
-    _git(root, "checkout", "-q", "wave/backlog-x")
-    problems, skipped = _module("wave_check").branch_adr_problems(root)
-    assert problems == [] and skipped and "#274" in skipped, (problems, skipped)
-
-
-def test_wave_check_all_fails_on_the_backlog_rules_findings_and_prints_its_skips(
-        monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-    """T9 (faults E01 to E04): the wiring was held by a search for the rule's name in the script's text. Its
-    findings could be dropped, its skip left unsaid, or another folder read, and every test passed."""
-    every = _module("wave_check_all")
-    monkeypatch.setattr(every, "_run", lambda check, records: ([], []))
-    monkeypatch.setattr(every, "missing_closes", lambda root: [])
-    monkeypatch.setattr(every, "headless_waves", lambda root: [])
-    read: list[Path] = []
-
-    def rule(found: list[str], skipped: str | None):
-        def branch_adr_problems(root: Path) -> tuple[list[str], str | None]:
-            read.append(root)
-            return found, skipped
-        return types.SimpleNamespace(branch_adr_problems=branch_adr_problems)
-
-    monkeypatch.setattr(every, "_load_wave_check", lambda: rule(["D-9 first appears in `abc1234` (#274)"], None))
-    assert every.main() == 1
-    assert "wave-check-all: D-9 first appears" in capsys.readouterr().out
-    assert read == [every.ROOT]
-
-    monkeypatch.setattr(every, "_load_wave_check", lambda: rule([], "the decision order read nothing: shallow"))
-    assert every.main() == 0
-    assert "SKIPPED [wave-check-all]: the decision order read nothing: shallow" in capsys.readouterr().out
-
-    monkeypatch.setattr(every, "_load_wave_check", lambda: types.SimpleNamespace())
-    assert every.main() == 0
-    assert "SKIPPED [wave-check-all]: a backlog wave's decision order (#274) read nothing: wave_check has no such rule" \
-        in capsys.readouterr().out
 
 
 # --- D-198 clause 4 (#275): the guard's detector --------------------------------------------------------------

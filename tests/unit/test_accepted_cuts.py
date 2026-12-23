@@ -10,7 +10,6 @@ as the schema says fails the refresh (closed), never excuses everything.
 from __future__ import annotations
 
 import datetime as dt
-import importlib.util
 import json
 import re
 import sqlite3
@@ -23,7 +22,6 @@ from app.workflows import refresh
 from app.workflows.refresh import degradations, fingerprint_of
 
 from .test_refresh_board_ids import SLICE, _boards
-from .test_review_need_base_policy import Repo, _brief
 
 ACCEPTED_CUTS_FILE = Path(__file__).resolve().parents[2] / "data" / "accepted-cuts.yaml"
 
@@ -292,28 +290,6 @@ def test_a_cut_naming_a_models_kept_spelling_excuses_none_of_its_lost_rows(tmp_p
 def test_a_cut_naming_the_lost_spellings_excuses_them(tmp_path: Path) -> None:
     lost = frozenset(f"Probe {i:02d} alt" for i in range(6))
     assert _judged(tmp_path, _drop_alts, cuts={SLICE.source: lost}, base=_alt_spellings) == []
-
-
-def test_review_need_reads_the_file_the_refresh_reads() -> None:
-    """D-221 clause 4, derived, not typed twice: the path review-need routes is the refresh's own."""
-    root = Path(__file__).resolve().parents[2]
-    spec = importlib.util.spec_from_file_location("review_need_418", root / "scripts" / "review_need.py")
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    assert str(refresh.ACCEPTED_CUTS_PATH.relative_to(root)) in module.EXCEPTION_FILES
-
-
-@pytest.mark.parametrize(("mode", "want"), [("light", "review-need: security"),
-                                            ("heavy", "review-need: code-reviewer+security")])
-def test_a_change_to_the_cuts_file_goes_to_a_security_review(tmp_path: Path, mode: str, want: str) -> None:
-    """D-221 clause 4: in either mode, whatever else the range holds."""
-    repo = Repo(tmp_path / mode, _brief(mode))
-    repo.write("data/accepted-cuts.yaml", "cuts: []\n")
-    repo.commit("data: a cut")
-    _, last, out = repo.need()
-    assert last == want, out
-    assert "policy edit: data/accepted-cuts.yaml" in out, out
 
 
 @pytest.mark.parametrize("name", ["!!!", "\u4e2d\u6587"], ids=["punctuation", "no-latin-letter"])
