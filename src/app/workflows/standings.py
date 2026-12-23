@@ -21,6 +21,7 @@ import sqlite3
 from dataclasses import dataclass
 from typing import Any
 
+from app.clients import metr
 from app.workflows import access_served
 from app.workflows.categories import CATEGORIES
 from app.workflows.rank import (
@@ -86,6 +87,11 @@ def _evidence(rows: list[_Row]) -> _Row:
     return ordered[0]
 
 
+#: D-268: a board whose rows carry no date, dated by the day its publisher last updated it. Without this its age is
+#: unknown, and an unknown age never reads as old (D-259), so a board its publisher stopped would be served as current.
+PUBLISHER_LAST_UPDATED: dict[str, str] = {metr.SOURCE_NAME: metr.LAST_UPDATED}
+
+
 def evidence_dates(conn: sqlite3.Connection) -> dict[str, str | None]:
     """Each board's newest evidence: the latest `run_date` of the rows it stands on (linked, at its surface's effort),
     `None` when none is dated. `/v1/boards` publishes it as `evidence_date`, and `/v1/categories` reads the same
@@ -98,6 +104,9 @@ def evidence_dates(conn: sqlite3.Connection) -> dict[str, str | None]:
             continue
         held = newest.get(source)
         newest[source] = max(held, run_date) if held and run_date else held or run_date or None
+    for source, updated in PUBLISHER_LAST_UPDATED.items():
+        if source in newest and newest[source] is None:
+            newest[source] = updated
     return newest
 
 

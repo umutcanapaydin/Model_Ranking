@@ -7696,8 +7696,12 @@ and the app shows them without a date.
    surface's Turkish name ("Uzun görevler") return there; `tests/unit/test_router_hints.py` (every served surface has a
    routing hint) holds the two halves together. The 1.1.0 app (build 9) has none of them: served before 1.2 reaches
    a phone, `long-tasks` would appear in its task list under the engine's English title, on the Turkish screen too,
-   with no hint to route a question there. The engine half is merged with the app half and deployed with the 1.2
-   release, not before.
+   with no hint to route a question there. The app half merges first (its router test lets the `long-tasks` hint
+   wait for the engine); the engine half merges only once 1.2 is live on the App Store, since the night deploys `main`.
+5. **The board's age is said, not hidden** (the release tester's B1): METR's file dates no evaluation, so its rows are
+   undated, and an undated board never reads as old. It is dated by METR's last update, 2026-05-08, read from its
+   page (`metr.LAST_UPDATED`, D-256): `/v1/boards` publishes it as the board's `evidence_date`, and every
+   `long-tasks` answer carries the REQ-REC-006 stale notice. A new METR file is a code edit that moves the date.
 
 **Rationale.** Golden Rule 1: the licence is now open and written. Golden Rule 3: a question about a long unattended job
 gets a list from the one board that measures it, rather than the nearest surface's.

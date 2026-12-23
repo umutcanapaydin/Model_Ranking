@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from app.clients import metr
 from app.workflows.categories import CategorySpec, get_category
 from app.workflows.floors import derived_floor
 from app.workflows.rank import (
@@ -53,6 +54,8 @@ CLOSE_CALL_PTS = 1.5
 VALUE_WINDOW_ELO = 30.0
 CLOSE_CALL_ELO = 8.0
 STALE_NOTICE_DAYS = 90  # REQ-REC-006
+#: D-268: the publisher-dated boards (`standings.PUBLISHER_LAST_UPDATED`), by the benchmark a surface names.
+PUBLISHER_LAST_UPDATED_BY_BENCHMARK: dict[str, str] = {metr.BENCHMARK: metr.LAST_UPDATED}
 # REQ-REC-010: scores reach the JSON contract ROUNDED. Arena hands us
 # 1481.5937567329202; an app rendering that is showing precision the benchmark
 # does not have. Ranking, Pareto and threshold comparisons keep the raw value —
@@ -473,6 +476,8 @@ def _stale_notice(conn: sqlite3.Connection, spec: CategorySpec) -> str | None:
         (spec.primary_benchmark,),
     ).fetchone()
     latest_run, observed = row if row else (None, None)
+    if latest_run is None:  # D-268: an undated board is as old as its publisher's last update, where one is recorded
+        latest_run = PUBLISHER_LAST_UPDATED_BY_BENCHMARK.get(spec.primary_benchmark)
     if latest_run is None or observed is None:
         return None
     import datetime as _dt

@@ -245,10 +245,9 @@ def test_a_file_nested_past_the_recursion_limit_fails_the_source() -> None:
         _parse("[" * 5_000)
 
 
-@pytest.mark.xfail(strict=True, reason="release-1.2.0-metr-tester B1: METR's rows are undated, so `_stale_notice` is None")
 def test_long_tasks_answer_discloses_that_metrs_board_is_old(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """covers REQ-REC-006, D-268: METR's page says it is no longer updated (newest model 2026-05-08, over 90 days
-    before the artifact's anchor); the answer must say the board is old, not present it as current. Fails today."""
+    before the artifact's anchor); the answer must say the board is old, not present it as current."""
     from fastapi.testclient import TestClient
 
     db = tmp_path / "pipeline.db"
