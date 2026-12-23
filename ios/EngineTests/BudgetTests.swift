@@ -114,6 +114,25 @@ final class BudgetReadingTests: OfflineTestCase {
         XCTAssertEqual(none, .unlimited, "the model read no price; the words are not asked over it")
     }
 
+    func testTheModelsCapNeedsAQuestionThatTalksAboutPrice() async {
+        // Measured on the on-device model (greedy, 69 questions): it set a cap on 50 of the 52 that
+        // name no price, among them "best model for coding". A cap the question did not ask for hides
+        // most of the list, so the model's choice stands only where the question talks about price.
+        for (question, budget) in [("best model for coding", "low"), ("kodlama için en iyi model", "low"),
+                                   ("which ai is best at fixing bugs in a large java project", "medium"),
+                                   ("help me with my calculus homework on limits", "low")] {
+            let read = await modelled(question, budget: budget)
+            XCTAssertEqual(read, .unlimited, question)
+            XCTAssertNil(UIText.budgetLine(read, .english), question)
+        }
+        for question in ["kodlama için ucuz bir model", "something for code that will not cost me much",
+                         "a coding model whose price I can afford", "pahalı olmayan bir kod modeli"] {
+            let read = await modelled(question, budget: "low")
+            XCTAssertEqual(read.id, "low", question)
+            XCTAssertEqual(read.source, .model, question)
+        }
+    }
+
     func testTheCapIsTheEnginesNeverTheModels() async throws {
         let json = #"{"budgets": [{"id": "low", "blended_cap_per_m": 1.5}, {"id": "unlimited", "blended_cap_per_m": null}]}"#
         let options = try JSONDecoder().decode(BudgetList.self, from: Data(json.utf8)).budgets
