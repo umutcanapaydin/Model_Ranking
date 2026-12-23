@@ -154,4 +154,6 @@ def test_each_surface_names_its_primary_board(client: TestClient) -> None:
     boards (#53), so the benchmark's name cannot say which one the surface ranks on."""
     served = {c["id"]: c for c in client.get("/v1/categories").json()["categories"]}
     for surface, spec in CATEGORIES.items():
+        if surface not in served:  # D-267: not listed while its family repeats an earlier surface's
+            continue
         assert served[surface]["primary_board"] == spec.primary_source
