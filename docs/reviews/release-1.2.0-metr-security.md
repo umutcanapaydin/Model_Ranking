@@ -1,15 +1,16 @@
 # Security review — release 1.2.0, METR engine change (#615 server half)
 
-**Reviewed head:** 678660010f92dd8f888b8963488b8664ab986be6
+**Reviewed head:** 9ff4d204d1a5d74ca1cc99734c7dd6caa6bd06af
 **Independent:** yes
-**Verdict:** MINOR
-**Range:** release/1.2.0..enhancement/issue-615-metr
+**Verdict:** PASS
+**Range:** release/1.2.0..enhancement/issue-615-metr (first read at 6786600; M1's fix re-checked on 5903248..9ff4d20)
 
 ## BLOCKING
 - none
 
 ## MINOR
-- **M1** src/app/clients/metr.py:62. If the estimate is an integer too large for a float, the whole night's build
+- none open.
+- **M1 (closed in 9ff4d20)** src/app/clients/metr.py:62. If the estimate is an integer too large for a float, the whole night's build
   stops, not only this optional source. `math.isfinite(10**400)` raises `OverflowError`, and that is not a
   `SourceError`. `_ingest_sources` (src/app/workflows/build.py:732) catches only `SourceError` and `BuildError`, so
   one bad value aborts every other source's refresh. Repro:
@@ -18,6 +19,10 @@
   Why this is not exploitable now: only metr.org can serve that file (https, host-locked via `hosts=("metr.org",)`).
   A night that aborts leaves the previous artifact served, so the failure is stale data, not open.
   Fix: wrap the check in `try/except OverflowError` and return None, the same as for a non-finite value.
+  **Re-check:** `_horizon` now converts with `float()` inside `try/except OverflowError` (returning None) and then
+  applies `isfinite` and `>= 0` to the float. The repro and a negative overflow are now skipped and counted, and the
+  other rows survive. `test_metr.py` (with the new `past-a-float` case) gave 25 passed offline under
+  `scripts/offline.sb`. The fix diff (`metr.py` and `test_metr.py` only) has no new finding.
 
 ## Checked and clean
 - **The YAML trust boundary.** Loading goes through `yaml_guard.safe_load_bounded`, which uses `SafeLoader`
