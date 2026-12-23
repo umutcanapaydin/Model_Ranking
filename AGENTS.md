@@ -16,6 +16,19 @@
 
 For full requirements see `docs/prd.md`. For deployment topology see `docs/architecture.md`. For open decisions see `docs/decisions.md`.
 
+**Golden rules — the product's backbone (D-210, the owner's). They outrank every other priority.**
+1. **Every source's data, used lawfully:** open licence or the publisher's written permission (widened by D-215:
+   attributed public numbers whose terms do not forbid non-commercial use).
+2. **Understand the question with an AI model, always:** Apple Intelligence wherever the device has it, another LLM
+   only where it does not. Word matching is a fallback, never the plan.
+3. **The most correct list for every question:** composed only from our boards; every number comes from a board,
+   never from the model (D-104).
+4. **No empty work:** every task serves 1-3.
+
+**Data rule (D-256, the owner's):** never ask the owner to verify data. Data with no automatic source is read by the
+agent from its published page, or it is not in the product; a row the agent cannot read is marked unverified and not
+shown. **Every committed file is English**; a quote stays as evidence, translated and marked *(translated)*.
+
 ## 2. Customer glossary (if applicable)
 
 | Customer term | Our term | Notes |
