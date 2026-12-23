@@ -52,3 +52,18 @@ def test_the_served_categories_never_share_a_family(monkeypatch: pytest.MonkeyPa
     assert len(families) == len(set(families)), [c["id"] for c in categories]
     for task in ("web-dev", "computer-use"):
         assert client.get("/v1/recommendations", params={"task": task, "budget": "unlimited"}).status_code == 200
+
+
+@pytest.mark.artifact
+def test_on_the_served_artifact_only_the_two_repeats_are_unlisted(monkeypatch: pytest.MonkeyPatch) -> None:
+    """D-267 acceptance on last night's artifact: web-dev and computer-use leave; coding and agentic-coding stay;
+    every other surface is still listed with the same fields (a rule that dropped one more would stay green on
+    the no-shared-family test above)."""
+    from app.adapter import main as adapter
+
+    monkeypatch.setenv("MODEL_RANKING_DB", "advisor.db")
+    categories = TestClient(adapter.app).get("/v1/categories").json()["categories"]
+    listed = [category["id"] for category in categories]
+    assert listed == [surface for surface in CATEGORIES if surface not in {"web-dev", "computer-use"}]
+    assert {"coding", "agentic-coding"} <= set(listed)
+    assert all(set(category) == set(categories[0]) for category in categories)
