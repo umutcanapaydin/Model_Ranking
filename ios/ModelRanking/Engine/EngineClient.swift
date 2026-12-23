@@ -280,12 +280,17 @@ struct EngineClient {
     /// The app has no list of its own. Nine categories shipped in one build and more will follow;
     /// a Swift copy would be a roster that drifts silently, which is the defect this project keeps
     /// paying for in other forms.
-    ///
-    /// `budgets()` was deleted at M13-W3 with the strip that called it. `/v1/budgets` stays on the
-    /// engine for other consumers (D-134); this app always asks at `unlimited`.
     func categories() async throws -> [Category] {
         let list: CategoryList = try await get("v1/categories", query: [])
         return list.categories
+    }
+
+    /// The engine's budgets and their caps (D-134), asked with nothing, as the surfaces are. #650 (1.2):
+    /// a budget the question names is one of these ids, and the cap it applies is read from here, never
+    /// from the on-device model. Deleted at M13-W3 with the budget strip; back for the question's budget.
+    func budgets() async throws -> [BudgetOption] {
+        let list: BudgetList = try await get("v1/budgets", query: [])
+        return list.budgets
     }
 
     /// Every board's standings (D-167). Asked with no query at all and the same way every time, so
