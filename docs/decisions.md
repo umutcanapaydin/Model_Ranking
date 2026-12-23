@@ -4564,6 +4564,7 @@ refinement. The engine serves 63 boards; coding alone has eight related ones.
    | `text_to_video` | `arena_text_to_video` |
    | `image_to_video` | `arena_image_to_video` |
    | `video_edit` | `arena_video_edit` |
+   | `long-tasks` | `metr_time_horizons` |
 
 2. **Coverage.** A model enters the combined list when at least half of the family's boards rank it,
    rounded up, and at least one. With two boards, either is enough; "and at least two" was dropped after
@@ -4634,6 +4635,7 @@ for the best model (M20-W5, `docs/research/m20-w5-family-probe.md` §4; the M20 
 **Amended by D-262 (2026-12-15)**: clause 1's table -- `coding`'s family is `arena_text_coding`, `arena_webdev`; SWE-bench and Aider stand outside (#653).
 **Amended by D-263 (2026-12-18)**: clause 1's table -- `agentic-coding` and `computer-use` hold `terminalbench_4_1`, Terminal-Bench's 4.1.0 runs, in `terminalbench_4`'s place (#654).
 **Amended by D-265 (2026-12-18)**: clause 1's table -- `agentic-coding`'s family is `arena_agent`, `terminalbench_4_1`, `datacurve_deepswe`, the engine's answer ranking on the first (#651).
+**Amended by D-268 (2026-12-23)**: clause 1's table -- `long-tasks` returns, METR's time-horizon board alone, under METR's CC BY 4.0 grant (#615).
 
 ## D-189 — What a model is: a release its maker names, and an id that keeps its meaning
 
@@ -5852,6 +5854,8 @@ moves to a public release (then the state's retention and the deploy cadence are
 
 **Amended by D-249 (2026-11-10)**: clause 2's `long-tasks` surface is removed with METR, its only board.
 
+**Amended by D-268 (2026-12-23)**: clause 2's `long-tasks` surface returns with METR's board, under METR's CC BY 4.0 grant (#615).
+
 ---
 
 ## D-219 — #379's new boards, read under D-215: four served, six skipped, each for its reason
@@ -5941,6 +5945,8 @@ version; the app takes payment (D-215's revisit).
 **Amended by D-249 (2026-11-10)**: the METR row's verdict is reversed: METR's page reserves all rights, and `metr_time_horizons` is no longer declared or built.
 
 **Amended by D-250 (2026-11-10)**: clause 2's LiveBench pin is lifted: the client reads the newest release the site serves, never older than 2026-10-14, and computes the overall by the release's own weights.
+
+**Amended by D-268 (2026-12-23)**: the METR row is served again: METR granted CC BY 4.0 on 2026-11-10 and its page states it; `metr_time_horizons` is credited under that licence, not under D-215 (#615).
 
 ## D-220 — A board row's spelling is read past case and punctuation, and a cut the owner accepted is not a loss
 
@@ -6956,6 +6962,8 @@ attribution turns any surviving row into a refusal, the fail-closed direction fo
 **Revisit when:** METR answers yes in writing (a new ADR puts the source and the surface back, superseding clauses 1
 and 2), or a licensed board of long autonomous work ranks at least 15 models (D-218 clause 3).
 
+**Superseded by D-268 (2026-12-23)**: clauses 1, 2 and 5, and clauses 3 and 4 for METR -- METR granted CC BY 4.0 on 2026-11-10; its board and `long-tasks` return, credited under that licence. `tests/unit/test_metr_removed.py` is replaced by `tests/unit/test_metr.py` (#615).
+
 ## D-250 — LiveBench and DeepSWE follow the release their publisher's site serves, each night; ARC-AGI-2 stays pinned
 
 **Owner ruling:** 2026-11-10, in chat, shown that three sources are pinned and change only by a code edit: *"of course
@@ -7445,6 +7453,7 @@ ingested per version or Epoch reviews 4.1, or a third fresh coding board meets t
 #645).
 **Amended by D-262 (2026-12-15)**: clause 2 -- `coding`'s engine answer ranks on `arena_text_coding`; `swebench` and `aider` leave the family (#653).
 **Amended by D-263 (2026-12-18)**: clause 1 -- `agentic-coding` and `computer-use` keep Terminal-Bench as its 4.1.0 board, `terminalbench_4_1`; it stays out of `coding` (#654).
+**Amended by D-268 (2026-12-23)**: clause 3 -- `long-tasks`, whose only board is METR's, is served though METR's page is no longer updated (last model 2026-05-08): no other board measures its task (#615).
 
 ## D-262 — `coding`'s engine answer ranks on Arena's coding board, its thresholds measured there
 
@@ -7654,7 +7663,8 @@ locks and their audit (`make deps`, CI's `dep-audit`), the guard's refusals, and
 4.0" (the email is in the owner's mailbox); 2026-11-25 (D-255): it ships with 1.2; 2026-12-23, in session, the 1.2
 list *(translated)*: "METR's time horizons come back (#615)".
 **Supersedes** D-249 clauses 1, 2 and 5, and clauses 3 and 4 for METR (their mechanism stays for every other removed
-source: D-263's `terminalbench_4`) · **amends** D-219 (METR's row: its terms and its credit) · from #615.
+source: D-263's `terminalbench_4`) · **amends** D-188 clause 1's table, D-218 clause 2, D-219 (METR's row: its terms
+and its credit) and D-261 clause 3 (for `long-tasks` only) · from #615.
 
 **Context.** D-249 removed METR's Time Horizon 1.1 file and `long-tasks`, its only board, because METR's page reserved
 all rights and the permission email had no answer. METR answered on 2026-11-10 with a CC BY 4.0 grant. Its page
@@ -7682,9 +7692,12 @@ and the app shows them without a date.
    the model's name is read into the registry's spelling.
 3. **`metr_time_horizons` leaves `board_tables.REMOVED_SOURCES`**, so the public copy keeps its rows and the refresh
    record names it when it is silent (D-243), as any declared source.
-4. **The app half ships in the 1.2 app build (1.2.0, build 10):** the router's hint, its words and the surface's
-   Turkish name ("Uzun görevler") return there. Until the phone has them, `long-tasks` is served but no question is
-   routed to it; the engine half is safe to deploy first.
+4. **The app half ships in the 1.2 app build (1.2.0, build 10):** the router's hint, its example questions and the
+   surface's Turkish name ("Uzun görevler") return there; `tests/unit/test_router_hints.py` (every served surface has a
+   routing hint) holds the two halves together. The 1.1.0 app (build 9) has none of them: served before 1.2 reaches
+   a phone, `long-tasks` would appear in its task list under the engine's English title, on the Turkish screen too,
+   with no hint to route a question there. The engine half is merged with the app half and deployed with the 1.2
+   release, not before.
 
 **Rationale.** Golden Rule 1: the licence is now open and written. Golden Rule 3: a question about a long unattended job
 gets a list from the one board that measures it, rather than the nearest surface's.

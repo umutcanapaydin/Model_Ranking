@@ -75,8 +75,9 @@ of OpenRouter. Since D-216 (#265) DeepSWE is read from Datacurve's own leaderboa
 https://deepswe.datacurve.ai/ (© Datacurve; public numbers, attributed), in place of Epoch's copy.
 Since D-219 (#379) three more boards are read from their publishers: OSWorld-Verified,
 https://osworld-v1.xlang.ai/ (CC BY-SA 4.0), LiveBench, https://livebench.ai/, and SimpleBench,
-https://simple-bench.com/ (public numbers, attributed). METR's time horizons, read from D-219, were removed by
-D-249: METR's page reserves all rights.
+https://simple-bench.com/ (public numbers, attributed). METR's time horizons, https://metr.org/time-horizons/,
+read from D-219 and removed by D-249, are back under METR's CC BY 4.0 grant (D-268, #615): © METR, CC BY 4.0,
+https://creativecommons.org/licenses/by/4.0/.
 This citation also travels in every ranking export and recommendation payload source list
 (REQ-LIC-001).
 The app's Credits screen names every publisher the served boards credit, with its licence or terms and

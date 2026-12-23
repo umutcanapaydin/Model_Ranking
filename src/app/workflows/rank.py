@@ -19,12 +19,14 @@ from pathlib import Path
 from app.workflows.board_tables import (
     ARENA_ATTRIBUTION,
     ARENA_SLICES,
+    CC_BY_4,
     CC_BY_NC_4,
     CREDITS,
     DATACURVE_SITE_URL,
     EPOCH_ATTRIBUTION,
     EPOCH_EXTERNAL_ATTRIBUTION,
     LIVEBENCH_SITE_URL,
+    METR_SITE_URL,
     OSWORLD_SITE_URL,
     RETIRED_EXTERNAL_ATTRIBUTION,
     SIMPLEBENCH_SITE_URL,
@@ -74,6 +76,9 @@ OSWORLD_ATTRIBUTION = (f"OSWorld-Verified scores: the OSWorld team's leaderboard
 LIVEBENCH_ATTRIBUTION = f"LiveBench scores: LiveBench 2.0 (the newest release), {LIVEBENCH_SITE_URL}"
 #: #379 (D-219): SimpleBench's leaderboard. No licence on its site; its public numbers are used with this credit.
 SIMPLEBENCH_ATTRIBUTION = f"SimpleBench scores: the SimpleBench Team's leaderboard, {SIMPLEBENCH_SITE_URL}"
+#: #379 (D-219), back by D-268: METR's time horizons, under the CC BY 4.0 grant METR's page states; the credit names
+#: the creator, the copyright, the licence and its URI, and the material's link (CC BY 4.0 section 3(a)).
+METR_ATTRIBUTION = f"Time-horizon data \u00a9 METR: METR's Time Horizon 1.1, {METR_SITE_URL} ({CC_BY_4})"
 ATTRIBUTIONS = (
     ARENA_ATTRIBUTION,
     PRICING_ATTRIBUTION,
@@ -85,6 +90,7 @@ ATTRIBUTIONS = (
     OSWORLD_ATTRIBUTION,
     LIVEBENCH_ATTRIBUTION,
     SIMPLEBENCH_ATTRIBUTION,
+    METR_ATTRIBUTION,
     EPOCH_ATTRIBUTION,
     *EPOCH_EXTERNAL_ATTRIBUTION.values(),
     *RETIRED_EXTERNAL_ATTRIBUTION.values(),
@@ -126,6 +132,7 @@ SOURCE_ATTRIBUTION: dict[str, str] = {
     "osworld_verified": OSWORLD_ATTRIBUTION,
     "livebench": LIVEBENCH_ATTRIBUTION,
     "simplebench": SIMPLEBENCH_ATTRIBUTION,
+    "metr_time_horizons": METR_ATTRIBUTION,
     "epoch_swe_bench_verified": EPOCH_ATTRIBUTION,
     # D-127's boards. All seven come out of the same owner-placed Epoch bundle, and are listed
     # individually rather than matched by an `epoch_` prefix: a prefix rule would attribute a source
@@ -168,6 +175,7 @@ CREDITS_BY_ATTRIBUTION: dict[str, tuple[str, ...]] = {
     OSWORLD_ATTRIBUTION: ("osworld",),
     LIVEBENCH_ATTRIBUTION: ("livebench",),
     SIMPLEBENCH_ATTRIBUTION: ("simplebench",),
+    METR_ATTRIBUTION: ("metr",),
     EPOCH_ATTRIBUTION: ("epoch",),
     # A board Epoch compiles credits its publisher first, then Epoch's compilation (#124), which claims
     # no licence of its own (the #260 review's B1).

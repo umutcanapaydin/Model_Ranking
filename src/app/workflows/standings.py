@@ -34,8 +34,8 @@ from app.workflows.rank import (
 
 #: The metrics served today, every one higher-is-better. A position needs to know which way a board
 #: runs; a metric not named here is refused rather than ranked the wrong way round.
-#: D-249: `minutes` (METR's time horizon) left with METR; a row still carrying it is refused, never ranked.
-HIGHER_IS_BETTER = frozenset({"elo", "ips", "% correct", "% resolved", "% pass_rate_2", "ECI"})
+#: #379 (D-219; D-268): `minutes` is METR's time horizon, the length of task a model finishes half the time.
+HIGHER_IS_BETTER = frozenset({"elo", "ips", "% correct", "% resolved", "% pass_rate_2", "ECI", "minutes"})
 
 # Every row of a registered model. A priced board's row once needed its model's price median, which hid every
 # model registered from its score alone (D-258 clause 4, #642); a price decides `models` against

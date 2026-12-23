@@ -18,7 +18,9 @@ import pytest
 RECORDS = {"computer-use": "docs/research/issue-654-computer-use-calibration.json",  # D-263 (#654): TB 4.1.0
            # D-265 (#651): `agentic-coding` left this script's records: it is measured by D-262's rule, and
            # `tests/unit/test_agentic_coding_cards_651.py` holds its spec to its own record.
-           "abstract": "docs/research/d194-abstract-calibration.json"}
+           "abstract": "docs/research/d194-abstract-calibration.json",
+           # #379 (D-219 clause 3), back by D-268: the surface METR's time horizons open; the file is unchanged.
+           "long-tasks": "docs/research/issue-379-long-tasks-calibration.json"}
 
 
 def _script():  # imported lazily, so this file collects before the script exists

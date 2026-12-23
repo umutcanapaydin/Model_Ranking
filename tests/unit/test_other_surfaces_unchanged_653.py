@@ -50,8 +50,9 @@ BEFORE = (
 
 
 def test_every_other_surface_keeps_its_spec_and_family() -> None:
-    """covers #653 criterion 3: D-262 moved `coding` and nothing else."""
-    assert set(CATEGORIES) == {row[0] for row in BEFORE} | {"coding"}
+    """covers #653 criterion 3: D-262 moved `coding` and nothing else. D-268 (#615) later adds `long-tasks` back,
+    a surface of its own that moves none of these."""
+    assert set(CATEGORIES) == {row[0] for row in BEFORE} | {"coding", "long-tasks"}
     for surface, source, benchmark, metric, unit, second, window, close, family in BEFORE:
         spec = CATEGORIES[surface]
         assert (spec.primary_source, spec.primary_benchmark, spec.metric, spec.score_unit, spec.secondary_benchmark,

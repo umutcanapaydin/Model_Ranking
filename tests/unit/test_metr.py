@@ -165,23 +165,35 @@ def test_metr_is_no_longer_a_removed_source() -> None:
     assert "terminalbench_4" in REMOVED_SOURCES, "D-263's removal stands"
 
 
-def test_the_public_copy_keeps_metrs_rows(tmp_path: Path) -> None:
-    """covers D-268 clause 3: the nightly public copy carries the board it ranks `long-tasks` on."""
+def _seeded_with_metr(path: Path) -> None:
+    """The API tests' artifact with METR's board ingested through its registered ingest, then reconciled and priced
+    as the build does, so its rows stand on linked models."""
     from app.clients.fakes import FakeRawSource
-    from app.workflows import public, sources
+    from app.workflows import sources
     from app.workflows.ingest import RunContext
+    from app.workflows.rank import build_price_medians
+    from app.workflows.registry import reconcile
     from app.workflows.schema import connect
 
     from .test_api_v1 import _seeded_db
 
-    built, served = tmp_path / "built.db", tmp_path / "public.db"
-    _seeded_db(built)
+    _seeded_db(path)
     declared = next(s for s in sources.REMOTE_SOURCES if s.name == "metr_time_horizons")
-    conn = connect(str(built))
+    conn = connect(str(path))
     declared.ingest(conn, FakeRawSource(name="metr_time_horizons", url=DATA, payload=_raw()),
                     RunContext(observed_at="2026-12-23T00:00:00Z"))
+    reconcile(conn)
+    build_price_medians(conn)
     conn.commit()
     conn.close()
+
+
+def test_the_public_copy_keeps_metrs_rows(tmp_path: Path) -> None:
+    """covers D-268 clause 3: the nightly public copy carries the board it ranks `long-tasks` on."""
+    from app.workflows import public
+
+    built, served = tmp_path / "built.db", tmp_path / "public.db"
+    _seeded_with_metr(built)
     public.derive(built, served)
     with sqlite3.connect(served) as copy:
         assert copy.execute("SELECT count(*) FROM scores WHERE source = 'metr_time_horizons'").fetchone()[0] == 26
@@ -192,21 +204,10 @@ def test_the_routes_serve_long_tasks_from_metrs_board(tmp_path: Path, monkeypatc
     publishes the board, and `/v1/recommendations` answers the task, citing METR."""
     from fastapi.testclient import TestClient
 
-    from app.clients.fakes import FakeRawSource
-    from app.workflows import rank, sources
-    from app.workflows.ingest import RunContext
-    from app.workflows.schema import connect
-
-    from .test_api_v1 import _seeded_db
+    from app.workflows import rank
 
     db = tmp_path / "pipeline.db"
-    _seeded_db(db)
-    declared = next(s for s in sources.REMOTE_SOURCES if s.name == "metr_time_horizons")
-    conn = connect(str(db))
-    declared.ingest(conn, FakeRawSource(name="metr_time_horizons", url=DATA, payload=_raw()),
-                    RunContext(observed_at="2026-12-23T00:00:00Z"))
-    conn.commit()
-    conn.close()
+    _seeded_with_metr(db)
     monkeypatch.setenv("MODEL_RANKING_DB", str(db))
     from app.adapter import main as adapter
 

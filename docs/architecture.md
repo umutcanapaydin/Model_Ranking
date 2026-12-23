@@ -85,8 +85,9 @@ both derive from that list:
   `osworld_verified` (OSWorld-Verified's workbook, CC BY-SA 4.0 as its site states, read with the standard library;
   `src/app/clients/osworld.py`) in `computer-use`'s family; `livebench` (LiveBench 2.0's newest release, as its page names it, D-250;
   `src/app/clients/livebench.py`) and `simplebench` (`src/app/clients/simplebench.py`) in `everyday`'s. The
-  last two publish no licence and are used with attribution under D-215. METR's time horizons, served from
-  D-219 as `long-tasks`'s only board, were removed with that surface by D-249: METR's page reserves all rights.
+  last two publish no licence and are used with attribution under D-215. `metr_time_horizons` (METR's Time
+  Horizon 1.1; `src/app/clients/metr.py`), the only board of `long-tasks`, was removed with that surface by D-249
+  and is back under METR's CC BY 4.0 grant (D-268), credited as that licence asks.
   A removed source's rows never reach the public copy (`board_tables.REMOVED_SOURCES`, `app.workflows.public`).
   LiveBench and Datacurve's DeepSWE follow the release each site's own page names, each night (D-250); ARC-AGI-2
   stays at its committed revision, and the weekly contract run fails when its dataset moves.

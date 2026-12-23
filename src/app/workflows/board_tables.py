@@ -82,13 +82,14 @@ CC_BY_SA_4_URL = "https://creativecommons.org/licenses/by-sa/4.0/"
 #: artifact that still holds a row of one is refused by `attributions_for`, and the public copy drops its rows
 #: (`app.workflows.public`), as the refresh record drops its last arrival (`app.workflows.refresh`).
 REMOVED_SOURCES: dict[str, str] = {
-    "metr_time_horizons": "METR's page reserves all rights and its permission email drew no answer (D-249)",
     "terminalbench_4": "Terminal-Bench's board that ranked 4.0.0, 4.1.0 and unversioned runs as one order; its 4.1.0 "
     "runs are `terminalbench_4_1` (D-263)",
 }
 #: #379 (D-219): LiveBench's site. D-250: the client reads the newest release the site serves, so the credit and the
 #: citation name the board, and each row's date names its release.
 LIVEBENCH_SITE_URL = "https://livebench.ai/"
+#: #379 (D-219): METR's time-horizon page, whose file `long-tasks` ranks on (back by D-268, under CC BY 4.0).
+METR_SITE_URL = "https://metr.org/time-horizons/"
 #: #379 (D-219): SimpleBench's site, whose leaderboard file `everyday` reads.
 SIMPLEBENCH_SITE_URL = "https://simple-bench.com/"
 #: How a publisher that states no licence is credited (D-215).
@@ -170,6 +171,8 @@ CREDITS: dict[str, Credit] = {credit.id: credit for credit in (
            LIVEBENCH_SITE_URL, NO_LICENCE_D215, None),
     Credit("simplebench", "SimpleBench Team", "SimpleBench leaderboard: each model's AVG@5 score", SIMPLEBENCH_SITE_URL,
            NO_LICENCE_D215, None),
+    # D-268 (#615): METR's grant of 2026-11-10, which its page states: "licensed under CC BY 4.0".
+    Credit("metr", "METR", "Time Horizon 1.1: each model's 50% time horizon", METR_SITE_URL, "CC BY 4.0", _CC_BY_URL),
     Credit("terminal_bench", "Terminal-Bench (Harbor)", "Terminal-Bench 4.1.0 leaderboard submissions",
            "https://github.com/harbor-framework/terminal-bench", "Apache-2.0",
            "https://github.com/harbor-framework/terminal-bench/blob/main/LICENSE"),
