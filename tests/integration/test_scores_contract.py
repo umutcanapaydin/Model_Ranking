@@ -29,20 +29,40 @@ def test_real_aider_payload_satisfies_parser_contract() -> None:
 
 
 def test_real_terminalbench_4_submissions_satisfy_parser_contract() -> None:
-    """REQ-SRC-012 acceptance (#265): the live TB 4.0 repository's submissions parse, none skipped."""
-    from app.clients.terminalbench import TerminalBench4Client, parse_terminalbench_4
+    """REQ-SRC-012 acceptance (#265, D-263): the live repository's 4.1.0 submissions parse, none skipped."""
+    from app.clients.terminalbench import LEADERBOARD, TerminalBench4Client, parse_terminalbench_4
 
     client = TerminalBench4Client()
     raw = client.fetch_raw()
     rows, skipped = parse_terminalbench_4(raw, source=client.name, source_url=client.url)
     assert len(rows) >= 10, f"only {len(rows)} TB 4.0 rows (skipped={skipped})"
     assert all(0 <= r.score <= 100 for r in rows)
-    # Every file is a submission the parser reads (#612). `skipped` also counts a model's weaker rerun, which the
-    # board keeps by design (one row per model, agent and effort; 21 regrades on 2026-11-25), so each file is
-    # parsed alone: a file the parser cannot read is skipped on its own.
-    unread = [entry["file"] for entry in json.loads(raw)
+    # Every 4.1.0 file is a submission the parser reads (#612). `skipped` also counts a model's weaker rerun, which
+    # the board keeps by design (one row per model, agent and effort; 21 regrades on 2026-11-25), so each file is
+    # parsed alone: a file the parser cannot read is skipped on its own. Since D-263 a file that declares another
+    # board, or names none (the default `4-0-0`), is skipped on purpose (#646: this test read those as unread and was
+    # red on every run); a file whose body cannot be read at all still counts as unread.
+    entries = json.loads(raw)
+    declared = [_declared_board(entry) for entry in entries]
+    other_boards = [entry["file"] for entry, board in zip(entries, declared, strict=True)
+                    if isinstance(board, str) and board != LEADERBOARD]
+    ours = [entry for entry, board in zip(entries, declared, strict=True)
+            if not isinstance(board, str) or board == LEADERBOARD]
+    assert len(ours) >= 10 and len(other_boards) < len(entries), (len(ours), len(other_boards))
+    unread = [entry["file"] for entry in ours
               if parse_terminalbench_4(json.dumps([entry]), source=client.name, source_url=client.url)[1]]
     assert not unread, unread
+
+
+def _declared_board(entry: dict[str, object]) -> object:
+    """The board a submission file is for: its `leaderboard`, the repository's default `4-0-0` when it names none
+    (D-263), or None when its body is not a JSON object."""
+    body = entry.get("body")
+    try:
+        submission = json.loads(body) if isinstance(body, str) else None
+    except ValueError:
+        return None
+    return submission.get("leaderboard", "4-0-0") if isinstance(submission, dict) else None
 
 
 def test_real_datacurve_leaderboard_satisfies_parser_contract() -> None:

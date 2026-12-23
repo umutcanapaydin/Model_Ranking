@@ -241,12 +241,14 @@ def test_the_discovery_surface_advertises_every_category_the_engine_can_rank() -
     client = TestClient(adapter.app)
     advertised = {c["id"] for c in client.get("/v1/categories").json()["categories"]}
 
-    missing = sorted(set(CATEGORIES) - advertised)
+    # D-267: a surface whose served family repeats an earlier one's is not listed (the same list under a second
+    # title); only the two D-267 names can be, and only for that reason (`test_one_list_one_title.py`).
+    missing = sorted(set(CATEGORIES) - advertised - {"web-dev", "computer-use"})
     assert not missing, (
         f"the engine can rank {missing} and the discovery surface does not offer them; the app "
         "has no list of its own, so these surfaces are unreachable"
     )
-    assert advertised == set(CATEGORIES), f"unknown surfaces advertised: {advertised - set(CATEGORIES)}"
+    assert advertised <= set(CATEGORIES), f"unknown surfaces advertised: {advertised - set(CATEGORIES)}"
 
 
 def test_ruling_a_holds_on_the_discovery_surface_too() -> None:

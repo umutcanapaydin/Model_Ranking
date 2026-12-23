@@ -28,10 +28,12 @@ _TIMEOUT_S = 30.0
 
 #: models.dev's provider id for each model maker that sells its own models, to the route the registry
 #: reads the vendor from (`registry._VENDOR_SLUGS`). Resellers and routers are not here, on purpose.
+#: #646: models.dev dropped `ai21` (no provider and no Jamba model, checked 2026-12-23); AI21's prices come from
+#: LiteLLM alone. A maker the catalogue stops listing is removed here, so the live contract stays a real check.
 MAKERS: dict[str, str] = {
     "openai": "openai", "anthropic": "anthropic", "google": "google", "deepseek": "deepseek", "xai": "x-ai",
     "mistral": "mistral", "alibaba": "alibaba", "moonshotai": "moonshotai", "zai": "z-ai",
-    "minimax": "minimax", "cohere": "cohere", "ai21": "ai21", "xiaomi": "xiaomi", "meta": "meta",
+    "minimax": "minimax", "cohere": "cohere", "xiaomi": "xiaomi", "meta": "meta",
     "nvidia": "nvidia", "upstage": "upstage", "stepfun": "stepfun", "arcee": "arcee-ai",
 }
 
