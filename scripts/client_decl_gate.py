@@ -381,6 +381,10 @@ PROVENANCE_BY_TYPE: dict[str, tuple[set[str], str]] = {
         {"FrontDoor.swift"}, "only the register's own file builds its store, on the one place it keeps the register"),
     "KeptAnswer.init(": (
         {"StandingsStore.swift"}, "only the store builds a kept answer, from what the engine sent (#297)"),
+    # #650 (1.2): the budget a question is asked at, whose id the recommendation request sends: built only
+    # where it is read, from an id `/v1/budgets` served, or `unlimited`.
+    "AppliedBudget.init(": (
+        {"Budget.swift"}, "only the budget reading builds an applied budget; its id is one the engine served"),
 }
 KEPT_TYPES = {symbol.split(".")[0] for symbol in (*PROVENANCE, *PROVENANCE_BY_TYPE)}
 
@@ -448,7 +452,8 @@ REQUEST_ARGUMENTS: dict[tuple[str, str], str] = {
 #: was given (`select`'s guard on the engine's list is INV-70, a text pin; G-14). The surface itself
 #: leaves the phone by design (D-168 note 9, D-126).
 REQUEST_SOURCES: dict[str, set[str] | None] = {
-    "ContentView.budget": None,
+    # #650 (1.2): no longer a literal `let`: the routed question's budget, or the dropped one.
+    "ContentView.budget": {"AppliedBudget.id"},
     "ContentView.task": {"RoutingOutcome.categoryID", "ContentView.select(_:).id"},
 }
 #: The M21-W3 review's B2: each allowed source exactly, as the declarations the assigned expression
@@ -457,6 +462,11 @@ REQUEST_SOURCES: dict[str, set[str] | None] = {
 REQUEST_SOURCE_SHAPES: dict[str, list[re.Pattern[str]]] = {
     "ContentView.task": [re.compile(r"^ContentView\.apply\([\w:]*\)\.outcome\|RoutingOutcome\.categoryID$"),
                          re.compile(r"^ContentView\.select\(_:\)\.id$")],
+    # #650: a routed outcome's budget only through `apply`'s own `outcome` parameter, as its surface; or the
+    # budget the reader dropped, `unlimited`.
+    "ContentView.budget": [
+        re.compile(r"^AppliedBudget\.id\|ContentView\.apply\([\w:]*\)\.outcome\|RoutingOutcome\.budget$"),
+        re.compile(r"^AppliedBudget\.dropped\|AppliedBudget\.id$")],
 }
 #: #244 (the M21-W3 review's round-2 B2; the backlog-gates review round 1's M1): the members of the engine client
 #: each file other than its own may reach, each matched whole (measured on the shipping client, the four
@@ -466,10 +476,13 @@ REQUEST_SOURCE_SHAPES: dict[str, list[re.Pattern[str]]] = {
 ENGINE_CLIENT_REACHABLE: dict[str, frozenset[str]] = {
     "ContentView.swift": frozenset({"EngineClient.init(", "EngineClient.baseURL", "EngineClient.boards(",
                                     "EngineClient.categories(", "EngineClient.recommendation(task:budget:"}),
+    # #650 (1.2): the engine's budgets, asked with nothing, from the one file that asks for them.
+    "EngineBudgets.swift": frozenset({"EngineClient.budgets("}),
     "Models.swift": frozenset({"EngineClient.maxStandingsBytes"}),
 }
 #: A declaration's other names: a `@State` property's storage and its binding are the property.
-REQUEST_ALIASES = {"ContentView._task": "ContentView.task", "ContentView.$task": "ContentView.task"}
+REQUEST_ALIASES = {"ContentView._task": "ContentView.task", "ContentView.$task": "ContentView.task",
+                   "ContentView._budget": "ContentView.budget", "ContentView.$budget": "ContentView.budget"}
 
 #: The second W2 review's U9: memory touched unsafely can rewrite any value, a sink's own included,
 #: whatever the rules above say. The client uses none, so a symbol any part of whose path starts so is
@@ -500,6 +513,8 @@ FIELD_KINDS = {
     "score": "score", "secondaryScore": "score", "higherEffortScore": "score",
     "position": "position",
     "blendedPerM": "price", "inputPerM": "price", "outputPerM": "price",
+    # #650 (1.2): a budget's cap, the engine's, in the same blended dollars a price is in.
+    "blendedCapPerM": "price",
     "minQuality": "score", "behindBy": "score", "closeCallMargin": "margin", "scoreAnchor": "anchor",
 }
 #: (file, kind, the function it is in, or None for the whole file) -> the ruling that permits it.
@@ -844,7 +859,8 @@ FIXTURE_REFUSALS = {
 #: the register's rows cite. Each has at least one
 #: refusal the fixture must produce in every configuration, so a change in the compiler's printed
 #: layout that silences one of them fails the self-test, wherever the gate runs. Two rules are not
-#: here and have no such refusal: the budget's literal `let` (`_literal_let`) and `SINK_SWIFT_REFUSED`.
+#: here and have no such refusal: the literal-`let` rule (`_literal_let`, which no request source uses since #650) and
+#: `SINK_SWIFT_REFUSED`.
 FIXTURE_RULES: dict[str, str] = {
     "the module allowlist": "imports `Network`",
     "the network door": "URLSession",
@@ -2512,6 +2528,13 @@ COUNTS_OR_SEARCHES_PERMITTED: dict[tuple[str, str, str, str, str], tuple[int, st
         1, "a stale board is a state when any source is dated, else a property of the board"),
     ("Router.swift", "classifyDisclosures", "contains(where:)", "number", "Swift.Equatable.!="): (
         1, "the staleness notice is the dating note when no row is dated"),
+    # #650 (1.2): the question's budget on the phone's own list, as the engine's `eligible_for` decides it: a model
+    # whose price is at or under the engine's cap stays, and how many did not is said beside the list.
+    ("Budget.swift", "withinBudget", "filter", "price", "Swift.Comparable.<="): (
+        1, "the models whose price fits the engine's cap (#650)"),
+    # #650: the engine's budget with no cap (`unlimited`), found by its cap's absence, never by a number.
+    ("Budget.swift", "uncapped", "first(where:)", "price", "Swift.Optional.=="): (
+        1, "the engine's budget whose cap is absent, its `unlimited` (#650)"),
 }
 
 

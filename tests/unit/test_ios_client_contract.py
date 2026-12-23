@@ -1164,9 +1164,22 @@ def test_the_front_door_is_wired_to_the_logic_it_depends_on() -> None:
     assert re.search(
         r"\.disabled\(!canSubmit\(question,\s*inFlight:\s*routingInFlight\)", home
     ), "the send button is not governed by the tested submission rule"
-    # Every question is asked at `unlimited`: the budget control is gone, and a hidden cap would
-    # narrow the ranking with nothing on screen saying so (W3 review MAJOR-3, mutant M2).
-    assert re.search(r'private let budget = "unlimited"', home), "a budget cap is back, unseen"
+    # A hidden cap would narrow the ranking with nothing on screen saying so (W3 review MAJOR-3, mutant
+    # M2). Since #650 (1.2) the question can set one: it starts at `unlimited`, is assigned only the
+    # routed question's budget or the dropped one, and every cap is said on screen with its way out.
+    assert re.search(r'@State private var budget = "unlimited"', home), "the budget does not start unlimited"
+    budget_assigned = re.findall(r"(?<![\w.])(?:self\.)?budget\s*=(?!=)\s*([^\n]+)", home)
+    assert sorted(value.strip() for value in budget_assigned) == ['"unlimited"', "AppliedBudget.dropped.id",
+                                                                  "outcome.budget.id"], (
+        f"`budget` is assigned {budget_assigned}; only the routed question's budget or the dropped one may be"
+    )
+    assert re.search(r"UIText\.budgetLine\(appliedBudget, language\)", home), "a budget cap is back, unseen"
+    assert re.search(r"Button\(UIText\.dropBudget\(language\)\) \{ dropBudget\(\) \}", home), (
+        "a budget cap the reader cannot drop"
+    )
+    assert re.search(r"withinBudget\(view\.list\.entries, budget: appliedBudget", home), (
+        "the phone's own list does not fit the budget the engine was asked at"
+    )
     submit = re.search(r"func submit\(\)\s*\{(.*?)\n    \}", home, re.S)
     assert submit, "the single submission path is gone"
     assert "guard canSubmit(" in submit.group(1), "submission skips the tested rule"
@@ -1194,8 +1207,9 @@ def test_the_front_door_is_wired_to_the_logic_it_depends_on() -> None:
     assert applied, "the path that answers a search is gone"
     body = applied.group(1)
     assert re.search(
-        r"if outcome\.categoryID != task \{\s*task = outcome\.categoryID\s*await load\(\)", body
-    ), "a routed question no longer loads the surface it was routed to"
+        r"if outcome\.categoryID != task \|\| outcome\.budget\.id != budget \{\s*task = outcome\.categoryID\s*"
+        r"budget = outcome\.budget\.id\s*await load\(\)", body
+    ), "a routed question no longer loads the surface and the budget it was routed to (#650)"
     assert body.index("routing = outcome") > body.rindex(
         "await load()"
     ), "the echo is shown above the previous surface's ranking while the new one loads"

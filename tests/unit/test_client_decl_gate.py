@@ -696,7 +696,7 @@ def test_the_self_test_compiles_the_fixture_in_every_configuration(monkeypatch: 
 def test_each_rule_fixture_rules_names_has_a_refused_shape() -> None:
     """#175 R3: each rule `FIXTURE_RULES` names has at least one refusal the fixture must produce, so a
     layout change that silences one of them fails the self-test. Two rules are not named there and have
-    no such refusal: the budget's literal `let` and `SINK_SWIFT_REFUSED` (G-10)."""
+    no such refusal: the literal-`let` rule (no request source uses it since #650) and `SINK_SWIFT_REFUSED` (G-10)."""
     phrases = {phrase for _, phrase in gate.FIXTURE_REFUSALS | gate.FIXTURE_RELEASE_REFUSALS}
     assert len(gate.FIXTURE_RULES) >= 8, "the rules are not named"
     for rule, phrase in gate.FIXTURE_RULES.items():
@@ -1008,6 +1008,8 @@ ENGINE_CLIENT_SHIPPING = {
     "ContentView.swift": {"main.EngineClient.baseURL", "main.EngineClient.boards(", "main.EngineClient.categories(",
                           "main.EngineClient.init(", "main.EngineClient.recommendation(task:budget:"},
     "Models.swift": {"main.EngineClient.maxStandingsBytes"},
+    # #650 (1.2): the engine's budgets, from their own file.
+    "EngineBudgets.swift": {"main.EngineClient.budgets("},
 }
 
 
@@ -1567,7 +1569,8 @@ def test_371_a_meeting_inside_a_count_or_a_search_is_admitted_only_where_listed_
     found["Arithmetic.swift"].discard(listed)
     assert [entry for entry in gate.unseen_permissions(found) if "`shapeRebuiltTwice`" in entry]
     shipping = [entry for entry in gate.COUNTS_OR_SEARCHES_PERMITTED if entry != key]
-    assert len(shipping) == 6, shipping
+    # #650 (1.2): two more, the budget on the phone's own list and the engine's uncapped budget.
+    assert len(shipping) == 8, shipping
     unseen = gate.unseen_permissions({})
     for file, where, method, _, declared in shipping:
         assert [entry for entry in unseen if entry.startswith(f"{file}: `{declared}` inside `{method}` in `{where}`")], where

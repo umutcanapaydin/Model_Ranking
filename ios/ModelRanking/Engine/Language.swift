@@ -47,7 +47,10 @@ public enum PickReason: String {
 /// older app. The caller falls back to the engine's own English prose, which is always present
 /// (D-136 is additive). **Showing the English is not a failure; inventing a Turkish sentence for a
 /// reason we do not understand would be.**
-public func whySentence(_ fact: [String: Any], in language: Language) -> String? {
+///
+/// `withinBudget` (#650): the question set a cap, so the engine's best quality is the best of the models
+/// within it, not of every model ranked here, and the sentence says so.
+public func whySentence(_ fact: [String: Any], in language: Language, withinBudget: Bool = false) -> String? {
     guard let raw = fact["reason"] as? String, let reason = PickReason(rawValue: raw) else {
         return nil
     }
@@ -59,12 +62,13 @@ public func whySentence(_ fact: [String: Any], in language: Language) -> String?
     switch (reason, language) {
     case (.highestScore, .english):
         guard let benchmark = label(fact["benchmark"]) else { return nil }
-        // M13-W3 review MINOR-1: not "among the models you can afford". With the budget control
-        // gone the reader has set no budget, and a sentence saying they did describes a choice
-        // they never made.
+        // M13-W3 review MINOR-1: not "among the models you can afford" unless the reader set a budget,
+        // which since #650 the question can: then it is the best within it, and says so.
+        if withinBudget { return "The highest score on \(benchmark) of the models within your budget." }
         return "The highest score on \(benchmark) of all the models ranked here."
     case (.highestScore, .turkish):
         guard let benchmark = label(fact["benchmark"]) else { return nil }
+        if withinBudget { return "Bütçene uyan modeller arasında \(benchmark) üzerindeki en yüksek puan." }
         // Not "Burada sıralanan": `HostileFactValueTests` hunts the ghost `nan` in every sentence,
         // and "sıralanan" carries it. The test is right to be blunt; the sentence moved.
         return "Buradaki tüm modeller arasında \(benchmark) üzerindeki en yüksek puan."
@@ -172,6 +176,7 @@ public func localisedUnit(_ unit: String, in language: Language) -> String {
     case "points": return "puan"
     case "% resolved": return "% çözülen"
     case "% correct": return "% doğru"
+    case "minutes": return "dakika"
     default: return unit
     }
 }
@@ -189,6 +194,9 @@ public func scaleExplanation(for metric: String, in language: Language) -> Strin
         return "modelin çözdüğü gerçek görevlerin yüzdesi"
     case "% correct":
         return "modelin doğru yanıtladığı soruların yüzdesi"
+    // #379 (D-219): METR's time horizon.
+    case "minutes":
+        return "yarısını bitirdiği görevlerin, deneyimli bir insanın dakikasıyla uzunluğu"
     default:
         return nil
     }
@@ -565,6 +573,8 @@ public enum UIText {
             "text_to_video": ("Making a video clip from a description", "Tariften bir video klip oluşturmak"),
             "image_to_video": ("Turning a photo into a moving video", "Bir fotoğrafı hareketli videoya dönüştürmek"),
             "video_edit": ("Changing a video you already have", "Elindeki bir videoyu değiştirmek"),
+            // #379 (D-218 clause 2): METR's time horizons.
+            "long-tasks": ("How long a job it finishes on its own", "Kendi başına ne kadar uzun bir işi bitirdiği"),
         ]
         guard let line = lines[id] else { return nil }
         return language == .turkish ? line.1 : line.0
@@ -615,6 +625,7 @@ public enum UIText {
         case "text_to_video": return "Video oluşturma"
         case "image_to_video": return "Fotoğrafı canlandırma"
         case "video_edit": return "Video düzenleme"
+        case "long-tasks": return "Uzun görevler"
         default: return engineTitle
         }
     }
@@ -842,6 +853,75 @@ extension UIText {
             : "\(shown) of \(total) shown; places are among all \(total)"
     }
 
+    // MARK: #650 (1.2): the budget the question set
+
+    /// The line under the question: which budget the answer was asked at, and from what. `nil` when the
+    /// question named none: it is asked at `unlimited`, as before 1.2, and there is nothing to say.
+    /// Every cap it names is the engine's (`/v1/budgets`); an amount it names is the reader's own.
+    static func budgetLine(_ budget: AppliedBudget, _ language: Language) -> String? {
+        let tr = language == .turkish
+        let cap = budget.cap.map { budgetDollars($0) }
+        switch budget.source {
+        case .none:
+            return nil
+        case .model, .words:
+            guard let cap else { return nil }
+            return tr ? "Sorundaki bütçe: 1M token başına en fazla $\(cap)."
+                : "Budget from your question: up to $\(cap) per 1M tokens."
+        case let .perMillion(amount):
+            guard let cap, let capValue = budget.cap else { return nil }
+            if amount == capValue {
+                return tr ? "Sorundaki bütçe: 1M token başına en fazla $\(cap)."
+                    : "Budget from your question: up to $\(cap) per 1M tokens."
+            }
+            let asked = budgetDollars(amount)
+            return tr
+                ? "Sorundaki bütçe: 1M token başına en fazla $\(asked). Motorun buna en yakın bütçesi en fazla $\(cap); bu yüzden fiyatı en fazla $\(cap) olan modeller gösteriliyor."
+                : "Budget from your question: up to $\(asked) per 1M tokens. The engine's nearest budget is up to $\(cap), so models priced up to $\(cap) are shown."
+        case let .aboveEveryCap(amount):
+            return tr
+                ? "Sorunda 1M token başına $\(budgetDollars(amount)) geçiyor; bu, motorun her bütçesinin üstünde, bu yüzden bütçe uygulanmadı."
+                : "Your question names $\(budgetDollars(amount)) per 1M tokens, above every budget the engine has, so no budget is applied."
+        case let .monthly(amount):
+            return tr
+                ? "Ayda $\(budgetDollars(amount)) bir abonelik fiyatı, token başına fiyat değil; bu yüzden bütçe uygulanmadı."
+                : "$\(budgetDollars(amount)) a month is a subscription price, not a price per token, so no budget is applied."
+        case let .unclearAmount(amount):
+            return tr
+                ? "Sorunda $\(budgetDollars(amount)) geçiyor ama 1M token başına mı, aylık mı belli değil; bu yüzden bütçe uygulanmadı."
+                : "Your question names $\(budgetDollars(amount)) but not per 1M tokens or per month, so no budget is applied."
+        case .unreadable:
+            return tr
+                ? "Sorun bir bütçe istiyor ama motorun bütçeleri okunamadı; bu yüzden tüm fiyatlar gösteriliyor."
+                : "Your question asks for a budget, but the engine's budgets could not be read, so every price is shown."
+        case .dropped:
+            return tr ? "Bütçe kaldırıldı: tüm fiyatlar gösteriliyor." : "Budget removed: every price is shown."
+        }
+    }
+
+    /// The one tap that drops the question's budget and asks again at `unlimited`.
+    static func dropBudget(_ language: Language) -> String {
+        language == .turkish ? "Tüm fiyatları göster" : "Show every price"
+    }
+
+    /// The line on the phone's own list under a budget: how many fit, how many were left out, and that
+    /// places are among all of them; or, on a surface ranked on quality only, that no budget applies.
+    static func budgetFit(_ rows: BudgetedRows, of total: Int, _ language: Language) -> String? {
+        let tr = language == .turkish
+        switch rows.fit {
+        case .noCap:
+            return nil
+        case .qualityOnly:
+            return tr ? "Bu liste yalnızca kaliteye göre: burada fiyat ölçülmüyor, bu yüzden bütçen uygulanmıyor."
+                : "This list is ranked on quality only: no price is measured here, so your budget does not apply."
+        case let .capped(cap):
+            let shown = rows.entries.count
+            return tr
+                ? "\(total) modelin \(shown) tanesi 1M token başına en fazla $\(budgetDollars(cap)) bütçene uyuyor; bunu aşan ya da fiyatı olmayan \(rows.leftOut) model gösterilmiyor. Sıralar \(total) modelin tamamı içinde."
+                : "\(shown) of \(total) fit your budget of up to $\(budgetDollars(cap)) per 1M tokens; \(rows.leftOut) over it or with no price are left out. Places are among all \(total)."
+        }
+    }
+
     /// Review M3 (#72): the combined list's standings are an old copy kept on this phone.
     static func stalePhoneCopy(days: Int, _ language: Language) -> String {
         language == .turkish
@@ -960,4 +1040,9 @@ func effortName(_ effort: String, _ language: Language) -> String {
     case "unspecified": return "belirtilmemiş"
     default: return effort
     }
+}
+
+/// #650: a dollar amount in a budget sentence, as the price lines write one (`money`), or as given below a cent.
+private func budgetDollars(_ amount: Double) -> String {
+    money(amount) ?? "\(amount)"
 }

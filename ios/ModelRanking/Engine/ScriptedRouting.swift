@@ -2,7 +2,7 @@
 //
 //  A UI test cannot depend on the on-device model's reading: the same question routes differently
 //  between runs (M17's probes). So a UI test launches the app with `-UITestRouting <json>`, a table
-//  from question text to what the model would fill (`surface`, `language`, `domain`), and this
+//  from question text to what the model would fill (`surface`, `language`, `domain`, `budget`), and this
 //  router stands in for the model tier. Its answer goes through `ModelOutputBoundary` exactly as the
 //  model's does, so a UI test cannot reach a choice the boundary would refuse.
 //
@@ -18,13 +18,18 @@ struct ScriptedModelRouter: QuestionRouter {
     let answers: [String: [String: String]]
 
     func route(_ question: String, within known: [String]) async -> RoutingOutcome? {
+        await route(question, within: known, budgets: [])
+    }
+
+    /// #650: the scripted `budget` goes through the boundary as the model's does, against the served ids.
+    func route(_ question: String, within known: [String], budgets: [BudgetOption]) async -> RoutingOutcome? {
         guard let answer = answers[question] else { return nil }
         var refinements: [RefinementKind: String] = [:]
         for kind in RefinementKind.allCases {
             refinements[kind] = answer[kind.rawValue]
         }
         return ModelOutputBoundary.outcome(for: answer["surface"], within: known, refinements: refinements,
-                                           request: answer["request"])
+                                           request: answer["request"], budget: answer["budget"], budgets: budgets)
     }
 
     /// The table in `arguments` as `-UITestRouting <json>`, or nil when there is none.

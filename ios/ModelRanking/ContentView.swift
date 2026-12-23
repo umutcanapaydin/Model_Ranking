@@ -91,9 +91,17 @@ struct ContentView: View {
     /// or its model finish downloading, while the app runs.
     @State private var onDevice = TieredRouter.onDeviceStateForThisLaunch()
     @Environment(\.scenePhase) private var scenePhase
-    /// Every question is asked at `unlimited` since the budget strip went (M13-W3). The engine still
-    /// takes a budget, and `/v1/budgets` still publishes the caps for other consumers (D-134).
-    private let budget = "unlimited"
+    /// #650 (1.2): the budget the engine is asked at. `unlimited` until a question names one, as every
+    /// question was asked since the budget strip went (M13-W3). It is assigned only the routed question's
+    /// budget, one of the ids `/v1/budgets` served, or `unlimited` when the reader drops it: never anything
+    /// typed (INV-64, held by `make client-decls`).
+    @State private var budget = "unlimited"
+    /// The budget behind `budget`: its cap and where it came from, for the line under the question and the
+    /// phone's own list.
+    @State private var appliedBudget: AppliedBudget = .unlimited
+    /// `/v1/budgets`, read once a launch. Empty until it is read; a question that names a budget then is
+    /// asked at `unlimited`, and the line says why.
+    @State private var budgetOptions: [BudgetOption] = []
 
     enum LoadState {
         case idle, loading
@@ -292,7 +300,8 @@ struct ContentView: View {
                                     benchmark: answer.primaryBenchmark,
                                     closeCallMargin: info?.closeCallMargin,
                                     minQuality: info?.minQuality,
-                                    priceExcludes: info?.priceNote
+                                    priceExcludes: info?.priceNote,
+                                    withinBudget: appliedBudget.capped && info?.priced != false
                                 )
                             }
                             // #63 finding 9: a range said once, under the cards that show one.
@@ -430,7 +439,16 @@ struct ContentView: View {
                 .tint(Design.accent)
                 .accessibilityIdentifier("accessFilter")
             }
-            let rows = filteredEntries(view.list.entries, onlyAPIOrOpenWeights: onlyAPIOrOpenWeights)
+            // #650: the phone's own list under the question's budget, as the engine decides who is
+            // eligible: over the cap or unpriced left out, unless the surface is ranked on quality only.
+            let budgeted = withinBudget(view.list.entries, budget: appliedBudget,
+                                        priced: categories.first { $0.id == surface }?.priced)
+            if let fit = UIText.budgetFit(budgeted, of: view.list.entries.count, language) {
+                Text(fit).font(.footnote).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("budgetFit" + suffix)
+            }
+            let rows = filteredEntries(budgeted.entries, onlyAPIOrOpenWeights: onlyAPIOrOpenWeights)
             if onlyAPIOrOpenWeights {
                 Text(UIText.accessFilterCount(shown: rows.count, of: view.list.entries.count, language))
                     .font(.footnote).foregroundStyle(.secondary)
@@ -668,6 +686,21 @@ struct ContentView: View {
                 Text(UIText.surfacesUnavailable(language))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+            }
+            // #650: the budget the answer was asked at, and from what; one tap asks again without it.
+            if held == nil, let line = UIText.budgetLine(appliedBudget, language) {
+                Text(line)
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(Design.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("budgetLine")
+                if appliedBudget.capped {
+                    Button(UIText.dropBudget(language)) { dropBudget() }
+                        .font(.footnote)
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .accessibilityIdentifier("dropBudget")
+                }
             }
             if let outcome = routing {
                 // REQ-ASK-003: for an unmeasured question this is the sentence ABOVE the ranking
@@ -1062,7 +1095,7 @@ struct ContentView: View {
         guard !typed.isEmpty, !known.isEmpty else { return }
 
         let ticket = routingGate.begin()
-        let outcome = await router.route(typed, within: known)
+        let outcome = await router.route(typed, within: known, budgets: budgetOptions)
         guard routingGate.isCurrent(ticket) else { return }
         // D-169 (M18-W3): input that is not a search, or that the app is not sure is one, sends no
         // request: it is held (`HeldReading.holding`, in the Engine since #132), and the reader sees
@@ -1083,13 +1116,16 @@ struct ContentView: View {
         // The engine is asked for a SURFACE and nothing else. What the reader typed never reaches
         // it, and the only thing the router contributes to the request is which of nine ids it is
         // (REQ-RTR-004 — the scoring path is untouched, D-104).
-        if outcome.categoryID != task {
+        // #650: a new budget is a new request, as a new surface is.
+        if outcome.categoryID != task || outcome.budget.id != budget {
             task = outcome.categoryID
+            budget = outcome.budget.id
             await load()
             guard routingGate.isCurrent(ticket) else { return }
         }
         asked = typed
         routing = outcome
+        appliedBudget = outcome.budget
         chosenByReader = false
         removedRefinements = []
         expandedLists = []
@@ -1100,6 +1136,14 @@ struct ContentView: View {
             gaps.record(typed)
             GapRegisterStore.onDevice.save(gaps)
         }
+    }
+
+    /// #650: the one tap that drops the question's budget: the same surface, asked again at `unlimited`.
+    private func dropBudget() {
+        guard appliedBudget.capped else { return }
+        budget = AppliedBudget.dropped.id
+        appliedBudget = .dropped
+        Task { await load() }
     }
 
     /// D-169 (M18-W3): the reader said it is a model search; it is answered as one, routed as read.
@@ -1185,6 +1229,10 @@ struct ContentView: View {
         // facts it adds.
         // #288 (D-202 clause 5): each answer the engine sends is kept, and a launch that cannot reach it
         // lists the surfaces it kept last.
+        // #650: the engine's budgets, once a launch; their caps are what a question's budget applies.
+        if budgetOptions.isEmpty, let fresh = await EngineBudgets.read(from: client), gate.isCurrent(ticket) {
+            budgetOptions = fresh
+        }
         if let fresh = try? await client.categories(), !fresh.isEmpty, gate.isCurrent(ticket) {
             categories = fresh
             StandingsStore.onDevice.keep(fresh)
@@ -1368,10 +1416,12 @@ struct PickRow: View {
     /// `/v1/categories`, for the detail screen and the price line below.
     var minQuality: Double?
     var priceExcludes: String?
+    /// #650: the question set a cap the engine applied here, so the best quality is the best within it.
+    var withinBudget = false
 
     private var whyTexts: [String] {
         (reasons.isEmpty ? [pick] : reasons).map {
-            whySentence(cardFact($0.whyFactDictionary), in: language) ?? $0.why
+            whySentence(cardFact($0.whyFactDictionary), in: language, withinBudget: withinBudget) ?? $0.why
         }
     }
 

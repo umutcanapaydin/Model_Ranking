@@ -69,3 +69,19 @@ final class PrewarmRecordingModelTier: QuestionRouter, @unchecked Sendable {
 
     func prewarm(within known: [String]) { prewarmed.append(known) }
 }
+
+/// #650: the on-device model tier that reads every question as a search for `surface` and chose `budget`,
+/// through the boundary as the model's choice is, against the ids the engine served.
+struct BudgetReadingModelTier: QuestionRouter {
+    let surface: String
+    let budget: String?
+
+    func route(_ question: String, within known: [String]) async -> RoutingOutcome? {
+        await route(question, within: known, budgets: [])
+    }
+
+    func route(_ question: String, within known: [String], budgets: [BudgetOption]) async -> RoutingOutcome? {
+        ModelOutputBoundary.outcome(for: surface, within: known, request: ModelOutputBoundary.searchValue,
+                                    budget: budget, budgets: budgets)
+    }
+}
