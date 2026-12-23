@@ -58,6 +58,8 @@ def test_every_surface_publishes_the_floor_derived_from_its_served_board(seeded:
     served = _served()
     conn = sqlite3.connect(seeded)
     for surface, spec in CATEGORIES.items():
+        if surface not in served:  # D-267: not listed while its family repeats an earlier surface's
+            continue
         assert served[surface]["min_quality"] == derived_floor(conn, spec), surface
 
 
@@ -408,6 +410,8 @@ def test_every_elo_surface_anchors_its_score_at_its_served_floor(seeded: Path) -
     served = _served()
     assert served["document"]["min_quality"] % 1, "a whole-number floor cannot catch a rounded anchor"
     for surface, spec in CATEGORIES.items():
+        if surface not in served:  # D-267: not listed while its family repeats an earlier surface's
+            continue
         if spec.metric == "elo":
             assert served[surface]["score_anchor"] == served[surface]["min_quality"], surface
         else:
