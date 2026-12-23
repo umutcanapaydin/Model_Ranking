@@ -1,68 +1,43 @@
 # Subagent profiles
 
-Four profiles ship. Each file says in its own header when it fires and what it must not do; this
-file does not repeat that, because a table restating four headers is a fifth copy that goes stale.
+Four profiles ship in `.claude/agents/`. Each file's header says when it fires and what it must not do.
 
-| profile | dispatched by |
-|---|---|
-| `Code-Reviewer.md` | `/close-wave`, `/fix-issue` |
-| `Tester.md` | `/close-wave` (heavy), `/going-live` (light) |
-| `Security-Reviewer.md` | `/close-wave` (heavy), `/fix-issue` and `/work-enhancement` (light), `/going-live` (both) |
-| `Explorer.md` | any session, when exploration would touch more than three files |
+| profile | dispatched by | on what |
+|---|---|---|
+| `Tester.md` | `/going-live` | the release's whole diff (or a hotfix's delta), once, before the deploy |
+| `Security-Reviewer.md` | `/going-live` | the same range, after the Tester (its added tests are part of the surface) |
+| `Code-Reviewer.md` | `/fix-issue`, `/work-enhancement`, `/repo-review` | one branch — only when the owner asks or it touches the brief's HIGH paths |
+| `Explorer.md` | any session | reading that would touch more than three files |
 
-When each fires, per mode: `.agents/rules/issues.md`, "Two working modes".
+No reviewer runs per PR by default. Verdicts go to `docs/reviews/<release-or-branch>-<role>.md` with three header
+lines: `**Reviewed head:**`, `**Independent:** yes`, `**Verdict:**`. BLOCKING means a defect a user would hit or an
+exploitable leak, never a missing record (`permission-matrix.md` §10); MINOR findings go in the PR body, never into
+new issues.
 
-The first three are mandatory (D-005 in `docs/decisions.md`). The Explorer is mandatory for the
-exploration it names and optional otherwise.
+**The one rule that makes any of them work: a reviewer never reviews its own code.** Dispatch a fresh subagent.
+`Independent: yes` is a declaration, not a proof — nothing can tell which session wrote the code — so it is
+written only when true.
 
-**The one rule that makes any of them work: a reviewer never reviews its own code** (K.7). Dispatch
-a fresh subagent. It is the one rule here with no mechanical enforcement — nothing can tell
-whether the subagent you dispatched wrote the wave.
+## Why the profiles are placed where they are
 
-A reviewer run by a second agent tool (`.agents/rules/two-tools.md`) leaves no dispatch record and no
-transcript. Its verdict file is recorded by the human who merges the PR, and says so.
+- **Security and Tester once per release.** Across three field projects the real defects came from the owner's
+  device tests and the once-per-release fresh-eyes review; per-PR and per-wave reviews mostly produced findings
+  about records and spawned issues (37–69% of all issues). The per-wave Tester was the costliest review per real
+  defect (41M–57M tokens against 1.9M–5.2M for a code review). In the field, 5 of 10 BLOCKING security verdicts
+  were "senior review not recorded" — no defect at all — which is why a missing record can no longer block.
+- **Security reads the whole range at once:** a permission widened in one PR and a route added in another are each
+  defensible alone; only the combined diff shows the pair.
+- **AI-generation smells in the Code-Reviewer:** GitClear measured eight times more duplicated blocks in
+  AI-assisted code; CodeRabbit 1.7 times more issues per change.
 
-## Why the profiles read what they read
+## Adding or retiring a profile
 
-A profile is loaded on every spawn, so it carries the rule and one clause of why; the evidence lives
-here, read by the owner, not by each reviewer.
-
-- **Tester once per milestone, not per wave.** In the field the per-wave Tester was the costliest
-  review per real defect (41M and 57M tokens, against 1.9M–5.2M for the Code-Reviewer); four Tester
-  verdicts in a row in one wave were BLOCKING on unproven behaviour, never on a defect, and the one
-  real defect would have surfaced three waves later anyway (D-005).
-- **Security at computed moments.** The highest-yield review per token (0.6M–2.4M tokens per real
-  fix), and the one agents skipped when it was left to them. Heavy mode ran it per wave until the
-  owner's ruling of 2026-10-16 moved it to the milestone's last wave. External context the profile
-  used to quote: Veracode 2025 (45% of AI-generated code with an OWASP Top 10 flaw), Lovable
-  CVE-2025-48757 (PII exposed across 170 of 1,645 apps), and Replit's database deleted through a
-  "code freeze".
-- **AI-generation smells in the Code-Reviewer.** GitClear measured eight times more duplicated blocks
-  in AI-assisted code; CodeRabbit 1.7 times more issues per change.
-- **What each profile is handed:** named sections instead of whole files — the Code-Reviewer
-  two sections of `practices.md` and only the cited ADRs, the Security-Reviewer four sections of
-  `permission-matrix.md` and four gate result lines instead of the gate's whole log (about 2.5k
-  tokens per spawn each). A reviewer may still open anything; the dispatch says where to start.
-
-## Adding a profile
-
-A new profile is CANDIDATE until all four hold:
-
-1. used in ≥2 milestones,
-2. caught ≥1 BLOCKING or MINOR,
-3. its verdicts changed what shipped at least once (a finding that was fixed),
-4. the owner approved graduation, with an ADR.
-
-A profile earns its place by adding a *lens* — security asks different questions than code review —
-never as ceremony. Do not ship a dozen profiles against a future need.
-
-**Retirement is the same discipline running backwards**, and it is the half people skip: a profile
-this project added that has not fired by the end of the work comes out in the diet; one DevFlow ships
-is reported upstream instead (`make install-check` counts them). The `cycle-close` skill asks.
+A profile earns its place by adding a lens — security asks different questions than code review — never as
+ceremony. Add one when it has caught real defects in at least two pieces of work and the owner agrees. A profile
+that has not fired by the end of the work is a candidate to remove (`/cycle-close` asks).
 
 ## Dispatch anti-patterns
 
-- Dispatching Code-Reviewer to the subagent that wrote the code — no fresh eyes, and the whole
-  gate collapses to self-assessment.
-- Running Security-Reviewer before the per-commit gate is green. It is a second pass, not the first.
-- Editing a profile mid-milestone. Profiles are governed; a change needs an ADR.
+- Dispatching a reviewer to the subagent that wrote the code.
+- Running the Security-Reviewer before `make gate` is green: it is a second pass, not the first.
+- Handing a reviewer the whole gate log: give it the result lines it needs (`make secrets`, `make deps`).

@@ -16,29 +16,15 @@
       "Bash(find:*)",
       "Bash(make check)",
       "Bash(make check-fast)",
-      "Bash(make check-edit)",
-      "Bash(make check-commit)",
       "Bash(make test)",
       "Bash(make lint)",
       "Bash(make typecheck)",
-      "Bash(make standup)",
-      "Bash(make deploy-check)",
       "Bash(make gate)",
-      "Bash(make mode)",
-      "Bash(make review-need)",
-      "Bash(make review-need-branch)",
-      "Bash(make next-adr)",
-      "Bash(make session-check)",
-      "Bash(make closes)",
-      "Bash(make ci-liveness)",
+      "Bash(make standup)",
       "Bash(make secrets)",
       "Bash(make deps)",
-      "Bash(make slopsquat)",
-      "Bash(make bootstrap-check)",
-      "Bash(make check-records)",
-      "Bash(make install-check)",
+      "Bash(make next-adr)",
       "Bash(make help)",
-      "Bash(make conformance)",
       "Bash(gh issue list:*)",
       "Bash(gh issue view:*)",
       "Bash(gh pr list:*)",
@@ -63,9 +49,8 @@
         "hooks": [
           {
             "type": "command",
-            "timeout": 30,
-            "onFailure": "block",
-            "command": "cd \"$CLAUDE_PROJECT_DIR\" 2>/dev/null || exit 0; for py in python3 python; do \"$py\" -I -S -c 'import json' </dev/null >/dev/null 2>&1 && break; py=; done; [ -n \"$py\" ] || exit 0; s=$(\"$py\" -I -S -c 'import sys,json,os,re,subprocess,time;j=json.load(sys.stdin);print(str(j.get(\"source\",\"\")),flush=True);sid=str(j.get(\"session_id\",\"\")).strip();d=subprocess.run([\"git\",\"rev-parse\",\"--git-common-dir\"],capture_output=True,text=True).stdout.strip();ok=bool(d) and re.fullmatch(r\"[A-Za-z0-9-]{8,64}\",sid) is not None;m=os.path.join(d,\"devflow-sessions\");os.makedirs(m,exist_ok=True) if ok else None;[os.remove(os.path.join(m,f)) for f in (os.listdir(m) if ok else []) if time.time()-os.path.getmtime(os.path.join(m,f))>1209600];open(os.path.join(m,sid),\"w\").close() if ok else None' 2>/dev/null); \"$py\" -I -S -c 'import glob,re,os,sys\ndef after():\n if sys.argv[1:]!=[\"compact\"] or not os.path.isfile(\"scripts/doctor.py\"):\n  return \"\"\n try:\n  sys.path.insert(0,\"scripts\");import doctor;x=doctor.after_compaction(doctor.Path(\".\"))\n except Exception:\n  x=\"\"\n return \" \"+x if x else \"\"\nb=open(\"docs/project-brief.md\",encoding=\"utf-8\").read() if __import__(\"os\").path.isfile(\"docs/project-brief.md\") else \"\";m=re.search(r\"Working mode:\\*\\*\\s*`?(light|heavy)\",b);runs=[f for f in glob.glob(\"docs/plans/run-*.md\") if re.search(r\"^Ended:\\s*open\",open(f,encoding=\"utf-8\").read(),re.M)];print(\"DevFlow: working mode \"+(m.group(1) if m else \"heavy (no brief yet)\")+\". Before any change, run /start-session: it reads docs/owner-actions.md, the process log, the open PRs, and anything merged but not cleaned up.\"+(\"\" if not runs else \" A run is open (\"+runs[0]+\"): /start-session resumes it.\")+after())' \"$s\" 2>/dev/null; exit 0"
+            "timeout": 10,
+            "command": "if [ -f \"${CLAUDE_PROJECT_DIR:-.}/UPGRADE-v8.0.md\" ]; then echo 'DevFlow v8.0: an upgrade to v8.0 is in progress. Before anything else, follow UPGRADE-v8.0.md at the project root to the end: it ends with one draft PR.'; else echo 'DevFlow v8.0. Before any change, run /start-session: where things stand, in one screen.'; fi"
           }
         ]
       }
@@ -78,7 +63,7 @@
             "type": "command",
             "timeout": 30,
             "onFailure": "block",
-            "command": "for py in python3 python; do \"$py\" -I -S -c 'import json' </dev/null >/dev/null 2>&1 && break; py=; done; [ -n \"$py\" ] || { echo 'BLOCKED: this guard cannot read the tool call -- no working python3 or python on PATH (see INSTALL.md).' >&2; exit 2; }; r=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; g=\"$r/.claude/hooks/bash_guard.py\"; [ -f \"$g\" ] || { echo \"BLOCKED: the Write and Edit guard cannot run -- $g is missing (INSTALL-MANIFEST.md). Restore it; the owner re-pins it with make guard-pin (INSTALL.md, Changing the Bash guard).\" >&2; exit 2; }; h=$(\"$py\" -I -S -c 'import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],\"rb\").read()).hexdigest())' \"$g\" </dev/null 2>/dev/null); [ \"$h\" = \"479b3674c7403090be30f6be4604ca7cf3123e944fd54d40d924bdcd16038ee0\" ] || { echo 'BLOCKED: .claude/hooks/bash_guard.py is not the guard the settings pin (sha256 479b3674c740). A session started before the pin changed keeps the old pin: restart Claude Code. Otherwise the owner runs make guard-pin (INSTALL.md, Changing the Bash guard).' >&2; exit 2; }; \"$py\" -I -S \"$g\" --write; rc=$?; [ \"$rc\" -eq 0 ] || exit 2"
+            "command": "for py in python3 python; do \"$py\" -c 'import json' </dev/null >/dev/null 2>&1 && break; py=; done; [ -n \"$py\" ] || { echo 'BLOCKED: this guard cannot read the tool call -- no working python3 or python on PATH (see INSTALL.md).' >&2; exit 2; }; p=$(PYTHONIOENCODING=utf-8 \"$py\" -c 'import sys,json;sys.stdout.write(str(json.load(sys.stdin).get(\"tool_input\",{}).get(\"file_path\",\"\")))' 2>/dev/null) || { echo 'BLOCKED: this guard cannot read the tool call -- the payload is not a JSON object.' >&2; exit 2; }; n=\"${p##*/}\"; case \"$n\" in .env.example|.env.sample|.env.template) ;; .env|.env.*|.envrc|*.env) echo 'BLOCKED: writes to .env are denied per permission-matrix.md S6 (default-deny secrets).' >&2; exit 2;; esac"
           }
         ]
       },
@@ -89,7 +74,7 @@
             "type": "command",
             "timeout": 30,
             "onFailure": "block",
-            "command": "for py in python3 python; do \"$py\" -I -S -c 'import json' </dev/null >/dev/null 2>&1 && break; py=; done; [ -n \"$py\" ] || { echo 'BLOCKED: this guard cannot read the tool call -- no working python3 or python on PATH (see INSTALL.md).' >&2; exit 2; }; r=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; g=\"$r/.claude/hooks/bash_guard.py\"; [ -f \"$g\" ] || { echo \"BLOCKED: the Bash guard cannot run -- $g is missing (INSTALL-MANIFEST.md). Restore it; the owner re-pins it with make guard-pin (INSTALL.md, Changing the Bash guard).\" >&2; exit 2; }; h=$(\"$py\" -I -S -c 'import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],\"rb\").read()).hexdigest())' \"$g\" </dev/null 2>/dev/null); [ \"$h\" = \"479b3674c7403090be30f6be4604ca7cf3123e944fd54d40d924bdcd16038ee0\" ] || { echo 'BLOCKED: .claude/hooks/bash_guard.py is not the guard the settings pin (sha256 479b3674c740). A session started before the pin changed keeps the old pin: restart Claude Code. Otherwise the owner runs make guard-pin (INSTALL.md, Changing the Bash guard).' >&2; exit 2; }; \"$py\" -I -S \"$g\"; rc=$?; [ \"$rc\" -eq 0 ] || exit 2"
+            "command": "for py in python3 python; do \"$py\" -I -S -c 'import json' </dev/null >/dev/null 2>&1 && break; py=; done; [ -n \"$py\" ] || { echo 'BLOCKED: the Bash guard cannot run -- no working python3 or python on PATH (INSTALL.md).' >&2; exit 2; }; r=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; g=\"$r/.claude/hooks/bash_guard.py\"; [ -f \"$g\" ] || { echo \"BLOCKED: the Bash guard is missing ($g). Restore it from DevFlow.\" >&2; exit 2; }; \"$py\" -I -S \"$g\" || exit 2"
           }
         ]
       },
@@ -111,9 +96,8 @@
         "hooks": [
           {
             "type": "command",
-            "timeout": 600,
-            "onFailure": "block",
-            "command": "cd \"$CLAUDE_PROJECT_DIR\" || exit 2; command -v make >/dev/null 2>&1 || { echo 'POST-EDIT CHECK CANNOT RUN: make is not installed (see INSTALL.md)' >&2; exit 2; }; a=; for py in python3 python; do \"$py\" -I -S -c 'import json' </dev/null >/dev/null 2>&1 && break; py=; done; if [ -n \"$py\" ] && [ -f scripts/post_edit_scope.py ]; then s=$(\"$py\" -I -S scripts/post_edit_scope.py 2>/dev/null) || s=; d=\"${s%%|*}\"; a=\"${s#*|}\"; if [ \"$d\" = SKIP ]; then echo \"POST-EDIT CHECK: skipped -- the edited file is outside this project and every work tree that carries DevFlow\"; exit 0; fi; [ -n \"$d\" ] && cd \"$d\" 2>/dev/null || cd \"$CLAUDE_PROJECT_DIR\"; fi; exec 4>&1; rc=$( { { make check-edit CHECK_FAST_ARGS=\"$a\" 2>&1; echo $? >&3; } | tee -a .claude/last-check.log >&4; } 3>&1 ); exec 4>&-; if [ \"$rc\" -eq 0 ] 2>/dev/null; then echo 'POST-EDIT CHECK: make check-edit GREEN'; else tail -n 40 .claude/last-check.log >&2 2>/dev/null; echo \"POST-EDIT CHECK: make check-edit FAILED (exit $rc) -- the lines above end .claude/last-check.log; fix before the next edit\" >&2; exit 2; fi"
+            "timeout": 120,
+            "command": "for py in python3 python; do \"$py\" -I -S -c 'import json' </dev/null >/dev/null 2>&1 && break; py=; done; [ -n \"$py\" ] || exit 0; p=$(PYTHONIOENCODING=utf-8 \"$py\" -I -S -c 'import sys,json;sys.stdout.write(str(json.load(sys.stdin).get(\"tool_input\",{}).get(\"file_path\",\"\")))' 2>/dev/null); d=$(git -C \"$(dirname \"${p:-.}\")\" rev-parse --show-toplevel 2>/dev/null) || d=\"$CLAUDE_PROJECT_DIR\"; [ -f \"$d/Makefile\" ] && grep -q '^check-fast:' \"$d/Makefile\" || exit 0; out=$(cd \"$d\" && make -s check-fast 2>&1); rc=$?; [ \"$rc\" -eq 0 ] && exit 0; printf '%s\\n' \"$out\" | tail -n 30 >&2; echo \"POST-EDIT CHECK: make check-fast failed (lint) -- fix it before the next edit\" >&2; exit 2"
           }
         ]
       }

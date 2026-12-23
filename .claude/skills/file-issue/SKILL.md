@@ -1,29 +1,19 @@
 ---
 name: file-issue
-description: Use the moment you find a problem or an improvement outside what you are doing — a failing check, a flaky test, an advisory, drifted docs, a gate that does not fire — or give one up after three attempts. Files it instead of fixing it inline.
+description: Use only when the owner asks to file an issue, or when you find a defect a user would hit outside the task at hand. Anything else you notice is one line in docs/later.md, not an issue.
 ---
+
+Everything else found along the way — a nit, a refactor idea, drifted docs, a flaky test, a review's MINOR
+finding — is one line in `docs/later.md` (or the PR body, for a review finding). No issue.
 
 1. **Search for a duplicate first**, open and closed:
    `gh issue list --state all --search '<key words> in:title,body' --json number,title,state`.
-   If one exists, comment on it rather than opening a second — never edit its body or labels.
-   Two issues for one problem is how a fix lands twice and a verification lands never.
-   Nothing matches → `gh issue create --title '…' --body '…' --label <existing label>`.
-   **A requirement filed from `docs/prd.md`** (light mode's intake): the title starts with its REQ-ID
-   (`REQ-012: …`), the body is its acceptance bullets — the release Tester proves those — and on an
-   empty repository the duplicate search can be skipped.
-2. Precise title. A defect is a `bug` with exactly one `severity:*`, by measured impact: exact
-   reproduction steps, observed and expected, environment. A defect a user can see is at least
-   `severity:medium`; a LOW finding no user can see is not filed: it is a row in `docs/later.md` (D-257
-   clause 4); an Escalate-NOW event (AGENTS.md §3) never is. An improvement you noticed is an
-   `enhancement`: what would change and why, no severity. Say where it was found (the wave, the
-   review id, or the session). **Found in a review record** → cite it as
-   `` `<sha>:docs/reviews/<file>`, <finding> `` — the sha of the commit that wrote that round, so
-   `git show <sha>:<path>` shows the finding however the rounds are renamed later (#252). A bare
-   path moves: the next round takes the unnumbered name and the earlier one becomes `-round-K.md`.
-3. **Only labels that already exist** — see `.agents/rules/issues.md`. A label nobody created is
-   a label no skill and no CI rule will ever match.
-4. **Do not start fixing it here.** You are in the middle of something else; that is why this
-   skill exists.
-5. **It is not filed until it is triaged.** When the task you are in ends, run `/triage-issue`
-   on it — inside a wave, `/close-wave` step 6 does it for everything the wave filed. An issue
-   with no `Triage verdict:` line is one no lane will pick up; `/start-session` lists them.
+   One exists → comment on it; never open a second.
+2. **The body:**
+   - a `bug`: **symptom** (what the user sees), **steps** to reproduce, **expected** vs observed, environment,
+     and where it was found (a commit sha or a file and line);
+   - an `enhancement` the owner asked for: what would change and why.
+3. **Labels:** only ones that already exist (`make labels` creates the set). A `bug` gets exactly one
+   `severity:*`, by measured impact.
+   `gh issue create --title '…' --body '…' --label bug --label severity:<level>`
+4. **Do not start fixing it here** — you are in the middle of something else. Name the issue in your final reply.

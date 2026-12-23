@@ -1,35 +1,34 @@
 ---
 name: work-enhancement
-description: Use in LIGHT mode for work triage routed as `work-enhancement` — a feature, a migration or a refactor spanning several slices, through one planned PR.
+description: Use for a feature, a refactor or a migration — an issue or an owner request that changes behaviour or structure rather than fixing a bug. A short plan in the PR body, the change in slices, one draft PR.
 ---
 
-**Light mode only.** `make mode` prints `heavy` → this work is a wave: it joins a wave's container
-issue (`Triage verdict: wave`), and `/close-wave` reviews it. In the field, a wave run through this
-skill's plan-first draft PR was merged twice with a BLOCKING review still open.
-
-0. Confirm the issue's latest `Triage verdict:` line says `work-enhancement` (`gh issue view <n>
-   --comments`; the last one wins). Anything else → stop and name the skill it routes to.
-1. Branch `enhancement/<slug>` or `enhancement/issue-<number>-<slug>`.
-2. **Plan first.** Write the plan as `docs/plans/enhancement-<slug>.md`: goal, scope in and out, open decisions, and an
-   ordered list of phases — each a small independently reviewable slice with its own acceptance
-   check. Resolve the open decisions with the human BEFORE coding.
-3. Commit the plan alone, push, open a draft PR, and render the phases as a task list in the body,
-   with `Closes #<n>` on a line of its own (the merge closes the issue).
-4. Land one phase at a time:
-   - behavioural change → a test that goes red first, in its own commit
-   - pure removal or refactor → no new test, say so
-   - `make check` green after each phase (the post-edit hook already runs its legs; the push runs
-     `make gate`), never push red
-   - one conventional commit per phase, then tick that phase's box in the PR body
-5. After the last phase: `make review-need-branch` (inside a run: `make review-need RANGE=...` from
-   the integration branch, `/pre-merge` §5), the whole branch — a line naming `security` → the Security-Reviewer on it, with
-   the four gate lines (`make secrets`, `deps`, `slopsquat`, `conformance`) from the last `make gate`
-   (`docs/reviews/enhancement-<slug>-security.md`); light mode runs no Code-Reviewer, and no
-   Tester per enhancement: the milestone Tester runs before the next release, on everything
-   merged since its last verdict (`docs/closure-checklist.md` §B.0). Then `/pre-merge`. Each finding id is a row of the body's
-   findings table (`/fix-issue` step 6); one this PR does not fix is filed with `/file-issue`, or is a
-   `docs/later.md` row when it is LOW and no user can see it (D-257 clause 4), and
-   a phase still red after three attempts stops the same way (`.agents/rules/practices.md`).
-6. Ask for approval before finalising. Only then delete the plan document — **an enhancement's
-   plan never lands on the default branch** (a milestone plan does; that is `/plan-milestone`'s).
-   The PR stays a draft; the human marks it ready. After the merge, `/post-merge`.
+1. Branch `enhancement/<slug>` (or `enhancement/issue-<n>-<slug>`) from the default branch.
+2. **A short plan, in the draft PR body** — not a separate file; every body is written with the Write tool and
+   sent with `--body-file` (`/pre-merge` §5):
+   - goal, in scope, out of scope;
+   - acceptance criteria (from the issue or the owner); done means these pass;
+   - the slices, in order, each small enough to review on its own, each with its own check;
+   - open decisions. Ask the owner about them **before** coding; one batched question, not one per slice.
+     A decision that is expensive to reverse becomes an ADR (`/log-decision`).
+   Push the first commit and open the draft PR with this plan; tick each slice as it lands.
+3. **A new module starts from its acceptance tests**: write them first, red, against the interface the plan
+   names; then build until they pass. A change in behaviour → a test that goes red first. A pure refactor or
+   removal → no new test; the existing suite staying green is the check — say so in the PR body.
+4. **Independent slices can run in parallel** — one subagent per slice, each in its own worktree:
+   - independent means no slice edits a file another one edits, and none needs another's output;
+   - every shared contract (a function signature, a schema, an endpoint, a config key) is written in the plan
+     and **grep-verified** in the code (`grep -n`) before the subagents start, so each builds against what is
+     really there, not what the plan remembers;
+   - merge the slices back one at a time and run the tests after each.
+   Slices that depend on each other run in order.
+5. Per slice: one conventional commit, `make check-fast` as you go. A slice still red after three attempts →
+   stop, revert it, and tell the owner. Something outside the plan you notice → fixed if small and in a
+   touched file, else one line in `docs/later.md`.
+6. Before the push: `make gate` once on the committed tree. Never push red.
+7. **Review only when needed:** the change touches a path the project brief lists as HIGH (auth, payment,
+   migrations, deploy) or the owner asks → the Code-Reviewer or `/repo-review` on the branch diff. BLOCKING →
+   fix here; MINOR → a list in the PR body.
+8. Finish the PR body as the record — what changed, why, how it was tested, what is not covered — with
+   `Closes #<n>` on its own line when there is an issue. No AI attribution. Then `/pre-merge`; after the
+   owner merges, `/post-merge`.

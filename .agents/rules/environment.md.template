@@ -1,73 +1,50 @@
-# YOUR Machine — Environment Specifics (gitignored)
+# Your machine — environment specifics (gitignored)
 
-> Copy this template to `environment.md` (keep the template: it is part of the install). The copy is gitignored — your file, not committed.
-> A per-developer `environment.md` replaces "works on my machine" drift. Each new clone generates its own on first session.
-
----
+> Copy this template to `environment.md` (keep the template: it is part of the install). The copy is gitignored —
+> yours, never committed. It replaces "works on my machine" guesses; each new clone writes its own.
 
 ## 1. Shell
 
 - **Shell:** `<bash / zsh / fish / pwsh / cmd>`
-- **OS:** `<macOS Sonoma 14 / Ubuntu 24.04 / Windows 11 / etc.>`
-- **Syntax gotchas:** `<e.g., "PowerShell 5.1 has no &&; use ;" or "zsh on macOS needs sourced rcfile for venv">`
+- **OS:** `<macOS 15 / Ubuntu 24.04 / Windows 11 / etc.>`
+- **Syntax gotchas:** `<e.g., "PowerShell 5.1 has no &&; use ;">`
 
 ## 2. Language runtime
 
-- **Python version:** `<e.g., 3.12.4>` (must satisfy `pyproject.toml requires-python = ">=3.11"`)
-- **Venv path:** `<e.g., .venv/ at repo root>`
-- **How to activate:** `<source .venv/bin/activate / .\.venv\Scripts\Activate.ps1 / conda activate <env>>`
+- **Python version:** `<e.g., 3.12.4>` (must satisfy `pyproject.toml`'s `requires-python`)
+- **Venv path and how to activate:** `<e.g., .venv/ — source .venv/bin/activate>`
 - **Node version:** `<if applicable, e.g., 20.11.0 via nvm>`
 
 ## 3. Local services (if any)
 
-- **PostgreSQL:** `<port / connection string / container name if Dockerized>`
-- **Redis:** `<port / container name>`
-- **Mock servers:** `<list — e.g., mock-callback on :9090>`
+- **Database:** `<port / connection string / container name>`
+- **Cache / queue:** `<port / container name>`
+- **Mock servers:** `<e.g., mock-callback on :9090>`
 
-## 4. Editor / IDE
+## 4. Editor and agent tools
 
-- **Editor:** `<VS Code / PyCharm / Vim / Helix / etc.>`
-- **Claude Code CLI invocation:** `<e.g., "claude code" or "claude" — depends on install>`
-- **Extensions / plugins worth knowing:** `<e.g., "ruff extension for VS Code">`
+- **Editor:** `<VS Code / PyCharm / Vim / etc.>`
+- **Agent CLI invocation:** `<e.g., "claude">`
 
 ## 5. Personal env vars
 
-(NOT for committing; these go in `.env` which is gitignored)
+Not for committing: these go in `.env`, which is gitignored.
 
-- **What lives in `.env`:** `<e.g., GITHUB_TOKEN, ANTHROPIC_API_KEY, MODEL_API_KEY, customer-test-app-codes>`
-- **How to source it:** `<e.g., automatically via direnv / manual `source .env`>`
+- **What lives in `.env`:** `<e.g., GITHUB_TOKEN, MODEL_API_KEY>`
+- **How it is loaded:** `<e.g., direnv / source .env>`
 
-## 6. Custom shortcuts you use
+## 6. Is your working tree behind a file bridge?
 
-- **Aliases:** `<e.g., alias mc='make check', alias mp='make standup'>`
-- **Personal scripts in `~/bin`:** `<list any that reach into this repo>`
+- **Where the tree lives:** `<a local disk / a mounted folder / a container bind-mount / a network share>`
+- **Unlink probe:** `<run touch .git/probe.lock && rm .git/probe.lock once — an EPERM on rm means a bridge>`
 
-## 6b. Is your working tree behind a file bridge?
+On a mounted file bridge git can create `.git/index.lock` but cannot delete it. The first commit seems to work and
+leaves the lock; the next fails with *"another git process seems to be running"* about a process that does not
+exist. If you are behind a bridge, run git from the host terminal and clear leftovers there:
+`rm -f .git/*.lock .git/objects/maintenance.lock` (seed C.12).
 
-Answer this before your first commit, because the failure it produces lies about its own cause.
+## 7. Things that have bitten you on this repo
 
-- **Where does this tree actually live:** `<e.g., a real local disk / a Cowork mounted folder / a
-  container bind-mount / a network share>`
-- **Unlink probe result:** `<run touch .git/probe.lock && rm .git/probe.lock once — if the rm fails
-  with EPERM, the filesystem cannot unlink and you are behind a bridge>`
+- `<e.g., "make gate fails on an M1 Mac without Rosetta when pip-audit runs">`
 
-**The hazard.** On a mounted file bridge, git can CREATE `.git/index.lock` and cannot DELETE it
-(EPERM). Your first commit looks like it worked and leaves the lock behind. The next one fails with
-*"another git process seems to be running"* — a true sentence about a process that does not exist,
-which sends you hunting for a phantom. Measured cost in the field: three incidents and one lost
-commit. Probe once instead of trusting this page: **a rule with no check is a rumour.**
-
-**If you are behind a bridge:** run git from the host terminal, not through the bridge. Clear any
-leftovers host-side with `rm -f .git/*.lock .git/objects/maintenance.lock`, then retry.
-
-## 7. Things that have bitten you on THIS repo specifically
-
-- `<bullet — e.g., "make check fails on M1 Mac without rosetta when pip-audit runs">`
-
----
-
-## After filling this in
-
-1. Verify nothing here is identical to anything in `.agents/rules/practices.md` (that'd be a sign your machine specifics leaked into team practices).
-2. Verify this file is NOT in `git status` (it's gitignored via the project's `.gitignore`).
-3. Add any persistent shortcuts / aliases / scripts to your shell rcfile.
+Keep team practice out of this file: anything that applies to every developer belongs in `practices.md`.

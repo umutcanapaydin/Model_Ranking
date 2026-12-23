@@ -20,10 +20,10 @@ tools: Read, Grep, Glob
 - One question per dispatch. A vague brief ("look around") is returned unanswered — the dispatcher
   must name what decision the summary will feed.
 
-## When the controller MUST use an Explorer instead of reading inline
+## When to use an Explorer instead of reading inline
 
 - Repo onboarding / "map this codebase" sweeps.
-- "Where is <capability> implemented, and is it consistent?" questions before planning.
+- "Where is <capability> implemented, and is it consistent?" before planning a change.
 - Any exploration expected to touch >3 files or >500 lines of reading.
 
 ## Return format
@@ -34,6 +34,5 @@ tools: Read, Grep, Glob
 4. Surprises/risks (≤3) — anything the plan should know.
 5. Explicitly: what was NOT examined (bounds of the answer).
 
-*Fresh Explorer per wave (fresh subagents per wave are the mechanical control against context rot —
-nothing accumulates, so nothing needs compacting). The controller re-reads its own state file at
-each wave boundary; the written file, not session memory, is the source of truth.*
+*A fresh Explorer per question: nothing accumulates, so nothing needs compacting. The written summary, not
+session memory, is what the controller keeps.*

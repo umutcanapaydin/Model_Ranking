@@ -1,40 +1,30 @@
 ---
 name: cycle-close
-description: Use once, when the work is done — at the end of the project or a release, and only if the owner wants a retrospective. Never during the work.
+description: Use only when the owner asks for a retrospective, at the end of a project or a release. Never during the work. Optional and light — a short look back and, if anything was learned, one dated docs/EXPERIENCE.md entry.
 ---
-Optional, and once (owner ruling, from experience: retrospectives written during the work tire the
-people doing it). It writes one file, `docs/retrospective.md`, opening with its record header
-(`record_type: retrospective`, `id: retrospective`, `status: draft`, `process_version:` set to
-the version `.gp/installed` records, `date:`) so the record validator governs it. Everything that must be written
-while it is still known — decisions, the process log, the EXPERIENCE entry — is Stage 4.2 Capture
-at every milestone close, not this skill.
+
+Optional, once, and short. A retrospective written during the work tires the people doing it; at the end it
+costs a few minutes. The answers go to the owner in the reply; the only file it may write is
+`docs/EXPERIENCE.md`.
 
 ## 1 · What went right, and where we got stuck
 
-A few lines each, with a referent (a PR, an issue, a decision). What would we do the same way; what
-cost us time, and whether a control could have caught it earlier.
+A few lines each, each with a referent (a PR, an issue, a commit). What would we do the same way; what cost us
+time — and was that time spent on product code, or on process around it?
 
-## 2 · The diet — and this is the part that gets skipped
+## 2 · What caught real defects
 
-Count the controls, the gates, the hooks and the skills. Then, for each one, ask the only
-question that matters: **has it fired?**
+List the defects that would have reached a user, and what caught each one: a failing test, the release review,
+the owner's device check, a practice in `.agents/rules/practices.md`, a seed in `playbook-seeds.md`. This is
+the evidence AGENTS.md §7 counts: a practice enters the rules only after enough recorded catches across
+projects, so record the catch, not the opinion.
 
-- A skill this project wrote that has not been invoked in 90 days is retired. Not archived, not
-  "kept just in case" — retired, with its evidence and a `docs/watchlist.md` row, so it can come back
-  if the failure recurs. A skill or profile DevFlow ships is never deleted here (`make install-check`
-  counts them): report it upstream in the retrospective instead.
-- A gate that has never been shown to refuse anything is not a gate.
-- A rule proposed twice and never built is either built before the next release or withdrawn.
+Append one dated entry to `docs/EXPERIENCE.md`, in the format the file shows, for each lesson another project
+could reuse — no credentials, customer names, live endpoints or internal URLs; abstract every example.
 
-**Include the controls THIS project wrote itself**, not only the ones it inherited. List them
-(`ls scripts/`, walk the CI steps) and grade each: **fired and caught something**, **fired, caught
-nothing**, **never fired**, or **no opportunity yet**. One project ran this
-pipeline for five weeks, grew **74 local controls**, retired none, and an outside engineer then
-deleted 88% of them in a single commit. The instrument that should have caught it already blocked
-closure — it had simply never been run against the population it was for.
+## 3 · The diet
 
-Retirement rule: **a project-grown control that never fired by the end of the work is retired**, or
-this record names why it stays.
-
-Removing a control is relaxing the safety floor to zero. Say what now catches what it caught,
-or say plainly that nothing does.
+Count what this project added itself — scripts, hooks, CI steps, local rules — and ask of each: **has it
+caught anything?** One that never did is a candidate to delete; say so to the owner and name what, if
+anything, would catch its failure instead. Prefer deleting to keeping "just in case". A skill or profile
+DevFlow ships is not deleted here: report it upstream instead.

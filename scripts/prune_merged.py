@@ -8,15 +8,14 @@ row in `docs/owner-actions.md`); this deletes the local copies, and nothing else
 
 After `git fetch --prune origin`, a local branch is deleted only when all three hold:
   * its upstream is on origin and is gone;
-  * its tip is on the default branch (origin/HEAD, else origin/main, else origin/master, each read by its full
-    ref, #587): its work is merged;
+  * its tip is on the default branch (origin/HEAD, else origin/main, else origin/master): its work is merged;
   * `git branch -d` agrees -- git's own check, against HEAD once the upstream is gone, which also refuses a
     branch a worktree has checked out. Run from the default branch, pulled (`/post-merge` §2 does).
 Any other branch stays, and one whose upstream is gone says why.
 
 `--pr N` (`make prune-merged PR=<n>`, `/post-merge` §2) first deletes that PR's own branch, with `git branch -D`:
-squash-merged, or still on origin while the owner's delete-branch-on-merge row is off -- the branch `make doctor`
-names until it is gone. Only when gh shows the PR MERGED and the local tip is the PR's `headRefOid`: a commit made
+squash-merged, or still on origin while the owner's delete-branch-on-merge row is off -- the branch `make standup`
+shows until it is gone. Only when gh shows the PR MERGED and the local tip is the PR's `headRefOid`: a commit made
 after the merge keeps the branch (P5 review, M2), and a PR gh cannot read deletes nothing.
 
 Exit: 0 done, each deleted or kept branch named · 2 cannot run (usage, no origin, the fetch failed, no default
@@ -31,8 +30,7 @@ import shutil
 import subprocess
 import sys
 
-# Full refs, read exactly (#587, R14): a short name goes through git's lookup, where a tag `origin/main` wins.
-DEFAULTS = ("refs/remotes/origin/HEAD", "refs/remotes/origin/main", "refs/remotes/origin/master")
+DEFAULTS = ("origin/HEAD", "origin/main", "origin/master")
 
 
 def git(*args: str) -> subprocess.CompletedProcess:
@@ -87,16 +85,13 @@ def main(argv: list[str]) -> int:
         fetched = git("fetch", "--prune", "--quiet", "origin")
         if fetched.returncode:
             return cannot(f"`git fetch --prune origin` failed: {first_line(fetched)}")
-        found = next(((ref, sha) for ref in DEFAULTS
-                      if (sha := git("show-ref", "--verify", "--hash", ref).stdout.strip())), None)
-        if found is None:
+        default = next((ref for ref in DEFAULTS
+                        if git("rev-parse", "-q", "--verify", f"{ref}^{{commit}}").returncode == 0), None)
+        if default is None:
             return cannot("no default branch to compare with (origin/HEAD, origin/main, origin/master); "
                           "`git remote set-head origin --auto` names it")
-        ref, default_sha = found
-        default = ref.removeprefix("refs/remotes/")             # its name in what this prints; git reads the sha
-        if ref == "refs/remotes/origin/HEAD":
-            target = git("symbolic-ref", "-q", "refs/remotes/origin/HEAD").stdout.strip()
-            default = target.removeprefix("refs/remotes/") if target.startswith("refs/remotes/") else default
+        if default == "origin/HEAD":
+            default = git("symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD").stdout.strip() or default
         current = git("branch", "--show-current").stdout.strip()
         deleted = kept = untouched = 0
         listed = git("for-each-ref", "--format=%(refname:short)%00%(upstream)", "refs/heads")
@@ -134,14 +129,14 @@ def main(argv: list[str]) -> int:
             print(f"prune-merged: kept {name} -- it is checked out here; switch to the default branch first")
             kept += 1
             continue
-        on_default = git("merge-base", "--is-ancestor", f"refs/heads/{name}", default_sha).returncode
+        on_default = git("merge-base", "--is-ancestor", name, default).returncode
         if on_default != 0:
             why = "its tip is not on" if on_default == 1 else "cannot tell whether its tip is on"
             print(f"prune-merged: kept {name} -- upstream gone, {why} {default}: squash-merged or never merged "
                   "(/post-merge §2)")
             kept += 1
             continue
-        tip = git("rev-parse", "--short", f"refs/heads/{name}").stdout.strip()
+        tip = git("rev-parse", "--short", name).stdout.strip()
         removed = git("branch", "-d", name)
         if removed.returncode:
             print(f"prune-merged: kept {name} -- git branch -d refused: {first_line(removed)}")

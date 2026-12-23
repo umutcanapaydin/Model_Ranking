@@ -14,11 +14,14 @@ are how two tests end up disagreeing about what the upstream does, and neither i
 ## 2 · A contract test against the REAL API
 
 The mock proves your code is internally consistent. Only a contract test proves the mock is
-still true. Run it on a schedule or at closure, never only at authoring time — the upstream
-changes without telling you.
+still true. Keep the recorded responses it checks as fixtures, and run it on a schedule or before
+a release, never only at authoring time — the upstream changes without telling you.
 
 Measured in four projects: code that passed green mocks and failed live. One of them, the wrapped
 engine rejected passwords over twenty characters and the mock did not.
+
+A database is an integration too: its tests run against the same engine and version as production
+(a throwaway container), not an in-memory stand-in that accepts what the real one refuses.
 
 ## 3 · Present in a catalog is not serving requests
 
@@ -39,6 +42,6 @@ echo of SET/EMPTY and length, never the value itself.
 
 - Does the upstream's error shape reach your caller intact, or does a 200 with `{"success": false}`
   get forwarded as success?
-- If it fails, does it fail in the direction the control class demands — auth and safety CLOSED,
-  fairness and rate limits OPEN?
+- If it fails, does it fail in the right direction — auth and safety CLOSED, fairness and rate
+  limits OPEN?
 - Is there exactly one place that knows this integration's endpoints, or two that must agree?

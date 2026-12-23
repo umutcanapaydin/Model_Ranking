@@ -77,7 +77,7 @@ def main(argv: list[str]) -> int:
             print(f"  {group:<{width}}  {name}")
         print("Once gh is installed (INSTALL.md), `make labels` creates whatever is still missing.")
         return 2
-    r = subprocess.run(["gh", "label", "list", "--limit", "500", "--json", "name"],  # noqa: S607 -- `gh` from PATH, fixed argv
+    r = subprocess.run(["gh", "label", "list", "--limit", "500", "--json", "name"],
                        cwd=ROOT, capture_output=True, encoding="utf-8", errors="replace")
     if r.returncode != 0:
         print(f"create_labels CANNOT RUN: `gh label list` failed -- {r.stderr.strip()[:200]}")
@@ -91,7 +91,7 @@ def main(argv: list[str]) -> int:
         if dry:
             print(f"  would create `{name}`")
             continue
-        c = subprocess.run(["gh", "label", "create", name], cwd=ROOT, capture_output=True,  # noqa: S603, S607
+        c = subprocess.run(["gh", "label", "create", name], cwd=ROOT, capture_output=True,
                            encoding="utf-8", errors="replace")
         print(f"  {'created' if c.returncode == 0 else 'FAILED '} `{name}`"
               + ("" if c.returncode == 0 else f" -- {c.stderr.strip()[:160]}"))

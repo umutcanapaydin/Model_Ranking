@@ -1,34 +1,25 @@
 ---
 name: repo-review
-description: Use whenever asked to review, check over or sanity-check a change here — prefer it over a built-in review — it grades the diff against this repository's documented practices.
+description: Use when the owner asks to review or sanity-check a change here, or when a change touches a path the project brief lists as HIGH. Grades the diff against this repository's own practices, not best practice in general.
 ---
 
-1. **Load `.agents/rules/practices.md` and `.agents/rules/issues.md` first**, and any seed in
-   `playbook-seeds.md` a rule you apply cites. The review is grounded in this repo's rules or it is
-   grounded in best practices in general, and those are different reviews.
-2. `git diff <base>...HEAD` for the full set of changes on this branch. Read the PR's real base
-   rather than assuming the default branch. **Across a milestone** (only when the owner asks — the
-   last wave's Code-Reviewer already reads it, `/close-wave` step 2) the range is the whole
-   milestone: from the base of its first wave to the default branch after its last merge — in a
-   run, to `integration/run-<name>`, from the milestone's `Base` sha in its run file. That
-   is the one review that sees across waves — each wave was already reviewed on its own.
-3. Review that diff with the rules as context.
+1. **Load `.agents/rules/practices.md` first**, and any seed in `.agents/rules/playbook-seeds.md` a point you
+   make relies on. A review grounded in this repo's rules and one grounded in general best practice are
+   different reviews; this is the first.
+2. `git diff <base>...HEAD` — the PR's real base, not an assumed default branch.
+3. Review that diff with the rules as context. Flag specifically:
+   - **correctness**: a defect a user would hit, a broken error path, a security leak;
+   - **missing tests for new behaviour** — tests that exercise it, not just import it;
+   - **duplicated knowledge not updated in sync** — one fact in two places with nothing tying them together
+     (the most frequent defect class across projects);
+   - README and documentation that the change made wrong;
+   - violations of `practices.md`.
 
-Flag specifically:
-
-- violations of `practices.md`
-- **missing tests for new capabilities** — in the same change, exercising the behaviour rather
-  than importing it
-- README and documentation drift
-- **duplicated knowledge that was not updated in sync** — one fact in two artefacts with no gate
-  between them is the most recurrent defect in this corpus
-
-Under ~30 bullets. **Correctness > clarity > nits.** A review that spends its budget on style has
-spent the reviewer's attention on the cheapest thing in the diff.
+Under ~30 bullets. **Correctness > clarity > nits.** A review that spends its budget on style has spent the
+reader's attention on the cheapest thing in the diff.
 
 ## Where the findings go
 
-Across a milestone (on the owner's request), write the review to `docs/reviews/m{N}-repo-review.md`, each finding with an
-id (`**M1**`). Then each one is fixed (a PR) or filed with `/file-issue` — a defect as `bug`, an
-improvement as `enhancement` — and the file names the fix or the issue beside its id. A review
-whose findings live only in the review is a list nobody queries.
+Each finding is **BLOCKING** (a defect a user would hit, or an exploitable leak) or **MINOR**. BLOCKING is fixed
+on the branch before hand-off. MINOR findings go into the PR body as a list — not into new issues. A real
+defect outside this diff that a user would hit → `/file-issue`; anything else → one line in `docs/later.md`.
