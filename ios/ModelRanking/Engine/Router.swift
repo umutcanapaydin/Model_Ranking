@@ -1231,11 +1231,11 @@ struct ModelRouter: QuestionRouter {
 
     /// #650: the session that reads a question's budget, fresh per question as `session(for:)` is.
     static func budgetSession() -> LanguageModelSession {
-        LanguageModelSession(instructions: """
-            You read what price limit a question about AI models asks for. You never recommend a model and never \
-            write prose: you choose one of the budget ids, as its description says.
-            """)
+        LanguageModelSession(instructions: budgetInstructions)
     }
+
+    static let budgetInstructions = "You read what price limit a question about AI models asks for. You never "
+        + "recommend a model and never write prose: you choose one of the budget ids, as its description says."
 
     /// The session that reads one question: the instructions, with the served surfaces' descriptions. A fresh
     /// one per question, so greedy decoding meets the same state every time (#351).

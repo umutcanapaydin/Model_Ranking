@@ -962,11 +962,15 @@ def test_the_model_tier_hands_the_boundary_the_verdict_it_asked_for() -> None:
     assert re.search(
         r"ModelOutputBoundary\.outcome\(\s*for: try\? content\.value\(String\.self, forProperty: \"surface\"\),"
         r"\s*within: known,\s*refinements: refinements,\s*request: try\? content\.value\(String\.self, forProperty: \"request\"\),"
-        # #650: and the budget it asked for, against the ids the engine served.
-        r"\s*budget: budgets\.isEmpty \? nil : try\? content\.value\(String\.self, forProperty: \"budget\"\),"
-        r"\s*budgets: budgets\)",
+        # #650: and the budget its own pass asked for, against the ids the engine served.
+        r"\s*budget: budget, budgets: budgets\)",
         code,
-    ), "the model tier does not hand the boundary the verdict and the budget its schema asked for"
+    ), "the model tier does not hand the boundary the verdict and the budget it asked for"
+    assert re.search(
+        r"budget = try\? await Self\.budgetSession\(\)\.respond\(to: question, schema: budgetSchema, options: Self\.options\)"
+        r"\s*\.content\.value\(String\.self, forProperty: \"budget\"\)",
+        code,
+    ), "the budget pass's answer is not what reaches the boundary"
 
 
 def test_the_model_is_told_what_each_of_its_two_verdicts_means() -> None:
