@@ -1,6 +1,6 @@
 # Tester review — app 1.2.0 (build 10)
 
-**Reviewed head:** 3f5e61dbb4b5bfce79bfa4210113b1bf896e3a03
+**Reviewed head:** 0226a47ec12d4cf3236ac53b18d63b320e3d808b (first pass at 3f5e61d; re-read after the budget-pass fix)
 **Independent:** yes
 **Verdict:** MINOR
 **Range:** main..release/1.2.0 (app change set)
@@ -34,3 +34,11 @@
 - Ask "cheapest good model for coding" and "kodlama için ucuz bir model" on an Apple Intelligence phone: a budget line appears, and the list prices are all <= the cap. Tap the drop button to see the full list.
 - "best model for coding": no budget line. Airplane mode with a cheap question: the screen says the budget could not be applied.
 - A website question ("build me a landing page") lands on Coding.
+
+## Re-review after the budget-pass fix (3f5e61d..0226a47, ios/ and test_router_hints.py)
+- Fix read: `ModelRouter.schema(for:)` no longer carries a budget (the schema measured before 1.2); `budgetSchema(for:)` + `budgetSession()` read the budget in a second pass, only when `BudgetWords.talksAboutPrice`, and the answer still goes through `ModelOutputBoundary.outcome(... budgets:)`, so only ids the engine served get through. That matches `AppliedBudget.read`, which uses the model's cap only when the question talks about price. A question with no price talk costs no second call.
+- BudgetTests updated: the routing schema has no `budget` field and ends at `request`; the budget schema is `budget` alone, `anyOf` the served ids; no budgets served gives no pass. The router-hints pin checks the pass reaches the boundary.
+- `swift test --filter "Budget|RefinementBoundary"`: 48 passed, 0 failures.
+- The golden 41 -> 40 shift and its restoration to 41/49 are the coordinator's on-device measurement (needs Apple Intelligence); not reproducible here. The Swift tests pin the schema shape, which is what the fix changed.
+- M1 is answered as far as the measurement goes (cheap questions get `low`, "best model for coding" gets `unlimited`); still worth one device check.
+- Verdict unchanged: MINOR, no BLOCKING.
