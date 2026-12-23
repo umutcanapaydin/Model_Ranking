@@ -59,9 +59,13 @@ def _horizon(entry: dict[str, Any]) -> float | None:
     metrics = entry.get("metrics")
     horizon = metrics.get("p50_horizon_length") if isinstance(metrics, dict) else None
     estimate = horizon.get("estimate") if isinstance(horizon, dict) else None
-    if not isinstance(estimate, int | float) or isinstance(estimate, bool) or not math.isfinite(estimate):
+    if not isinstance(estimate, int | float) or isinstance(estimate, bool):
         return None
-    return float(estimate) if estimate >= 0 else None
+    try:
+        value = float(estimate)  # an int past a float's range raises, and is no horizon (release security M1)
+    except OverflowError:
+        return None
+    return value if math.isfinite(value) and value >= 0 else None
 
 
 def parse_metr(raw: str, *, source: str = SOURCE_NAME) -> tuple[list[ScoreRow], int]:
