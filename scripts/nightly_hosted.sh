@@ -3,7 +3,7 @@
 #
 #   scripts/nightly_hosted.sh refresh <state>   the `refresh` job: fetch, build, keep the state
 #   scripts/nightly_hosted.sh prepare <state>   the `refresh` job, next: derive the public copy and its stamp
-#   scripts/nightly_hosted.sh deploy <public>   the `deploy` job: the deploy gate, then ship the prepared copy
+#   scripts/nightly_hosted.sh deploy <public>   the `deploy` job: ship the prepared copy
 #
 # <state> holds the live artifact (advisor.db) and its refresh record (advisor.db.refresh.json): the previous
 # good night's, kept by the workflow as the `hosted-state` Actions artifact, which carry-forward reads (D-156).
@@ -16,12 +16,12 @@
 #   published or kept its data, so the workflow keeps the state of that night alone.
 # prepare: the deploy script's dry run on the state: the public copy at build/hosted/advisor.db and its stamp
 #   at build/hosted/build.txt. Data another release built is refused there.
-# deploy: `scripts/deploy_gate.py --check` first; while a release verdict is stale nothing deploys and the
-#   night fails (D-217 clause 4). Then the deploy script's --ship, which reads the copy only for its digest
-#   and deploys it unless /health already answers its stamp. DEPLOY_ACCEPT_DATA_FROM is never passed, and
-#   neither is MODEL_RANKING_REPO, so the tree the gate judged is the tree that ships (the #387 review's M2).
+# deploy: the deploy script's --ship, which reads the copy only for its digest and deploys it unless /health
+#   already answers its stamp. DEPLOY_ACCEPT_DATA_FROM is never passed, and neither is MODEL_RANKING_REPO, so
+#   the tree checked out is the tree that ships (the #387 review's M2). No release-verdict gate runs here since
+#   D-266 (DevFlow v8.0): a code change gets the release review before the owner merges it.
 set -euo pipefail
-# Git's place variables are not read: the refresh's stamp and the deploy gate's tree are this checkout's,
+# Git's place variables are not read: the refresh's stamp and the shipped tree are this checkout's,
 # whatever GIT_DIR or GIT_WORK_TREE name (the queue-1021 integration review's M5).
 unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE GIT_OBJECT_DIRECTORY
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
@@ -75,11 +75,6 @@ fi
 PUBLIC="$STATE"
 if [ ! -f "$PUBLIC/advisor.db" ] || [ ! -f "$PUBLIC/build.txt" ]; then
   echo "[night] refused: no prepared copy at $PUBLIC (advisor.db and build.txt)" >&2
-  exit 1
-fi
-if ! "$PYTHON" scripts/deploy_gate.py --check; then
-  echo "[night] nothing deployed: a release verdict has not seen the code on main; run /going-live's delta" >&2
-  echo "        review, and the next night deploys (D-217)" >&2
   exit 1
 fi
 # The copy is moved into the build context, the file the image's `hosted` stage copies; its bytes are not read.
