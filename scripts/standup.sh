@@ -34,14 +34,17 @@ fi
 
 # An ADR is accepted once the commit that added it is on the default branch.
 if [ -f docs/decisions.md ]; then
-  for ref in origin/HEAD origin/main origin/master main master; do
-    git rev-parse -q --verify "$ref:./docs/decisions.md" >/dev/null 2>&1 && { base=$ref; break; }
+  # #566: each candidate by its full ref, read exactly (`show-ref --verify`): a short name tried `refs/tags/<name>`
+  # first, so a tag named `origin/HEAD` or `main` chose the decisions compared with.
+  for ref in refs/remotes/origin/HEAD refs/remotes/origin/main refs/remotes/origin/master refs/heads/main refs/heads/master; do
+    sha=$(git show-ref --verify --hash "$ref" 2>/dev/null) || continue
+    git rev-parse -q --verify "$sha:./docs/decisions.md" >/dev/null 2>&1 && { base=$sha; break; }
   done
   if [ -n "${base:-}" ]; then
     waiting=$(MERGED=$(git show "$base:./docs/decisions.md" 2>/dev/null | grep -oE '^## [DP]-[0-9]+' | sed 's/^## //' | tr '\n' ' ') \
       awk 'BEGIN { n = split(ENVIRON["MERGED"], a, " "); for (i = 1; i <= n; i++) m[a[i]] = 1 }
            /^## [DP]-[0-9]+/ { match($0, /[DP]-[0-9]+/); if (!(substr($0, RSTART, RLENGTH) in m)) print }' docs/decisions.md | head -10)
-    [ -n "$waiting" ] && { echo "----- ADRs waiting for a merge -----"; printf '%s\n' "$waiting"; }
+    [ -n "$waiting" ] && { echo "----- ADRs awaiting a merge -----"; printf '%s\n' "$waiting"; }
   fi
 fi
 
