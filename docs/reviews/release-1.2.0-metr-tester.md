@@ -31,3 +31,9 @@
 
 ## For the owner's device check
 - Open Long tasks in the app: Turkish title ("Uzun görevler"), a list of METR models, METR credited with CC BY 4.0 on the Credits screen, and whatever the app says about the board's age (nothing, today).
+
+## Re-review after the B1 fix (commits 2b408b3, 9c0b13d)
+- B1 RESOLVED. Served on port 8123: `/v1/recommendations?task=long-tasks` stale_notice = "Note: the latest run of METR time horizon data is 2026-05-08 — 229 days old; the ranking may not be current."; `/v1/boards` METR evidence_date = 2026-05-08; `/v1/categories` long-tasks unchanged (boards, title, min_quality 223.7). tests/unit/test_metr.py: 24 passed (the xfail now passes, marker removed). Author's `make gate`: 4131 passed.
+- Remaining BLOCKING: none.
+- MINOR M3: `/v1/categories` long-tasks still has `stale_primary: null`; the age shows only in the answer and on /v1/boards.
+- MINOR M1 (generic `ordering_note` "neither coding surface leads the other" on a one-surface answer) and M2 stand.
