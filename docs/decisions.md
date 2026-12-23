@@ -7647,3 +7647,53 @@ merged has already been live for a night. What still holds: GitHub's branch prot
 locks and their audit (`make deps`, CI's `dep-audit`), the guard's refusals, and the owner's merge.
 
 **Revisit when:** one of these lets a defect reach a user, or the owner wants one back as a test of its own.
+
+## D-268 — METR's time horizons return under METR's CC BY 4.0 grant, and `long-tasks` with them
+
+**Owner ruling:** 2026-11-15, in session, for #615 *(translated)*: "METR granted permission on 2026-11-10, under CC BY
+4.0" (the email is in the owner's mailbox); 2026-11-25 (D-255): it ships with 1.2; 2026-12-23, in session, the 1.2
+list *(translated)*: "METR's time horizons come back (#615)".
+**Supersedes** D-249 clauses 1, 2 and 5, and clauses 3 and 4 for METR (their mechanism stays for every other removed
+source: D-263's `terminalbench_4`) · **amends** D-219 (METR's row: its terms and its credit) · from #615.
+
+**Context.** D-249 removed METR's Time Horizon 1.1 file and `long-tasks`, its only board, because METR's page reserved
+all rights and the permission email had no answer. METR answered on 2026-11-10 with a CC BY 4.0 grant. Its page
+(`https://metr.org/time-horizons/`, read 2026-12-23) now states it too: "The data and plots on this page are licensed
+under CC BY 4.0. Please attribute to METR.", linked to `https://creativecommons.org/licenses/by/4.0/`; the
+"All rights reserved" line left is the site footer's. The file is where the client read it
+(`https://metr.org/assets/benchmark_results_1_1.yaml`), byte for byte the fixture of 2026-10-22: 26 models. The page
+also says it "is no longer actively updated" (since 2026-09-08); its last model was added on 2026-05-08. So the board
+does not meet D-261 clause 3's (a) and (b) (published within 90 days, ranks the newest models). It returns anyway, on
+the owner's 1.2 ruling, because no other board measures how long a task a model finishes alone: D-261 clause 3 chose
+between boards of one task, and `long-tasks` has no other. Its rows are undated (D-139), so D-260 does not judge them
+and the app shows them without a date.
+
+**Decision.**
+1. **`metr_time_horizons` is declared and built again**, optional, floored at half its recorded board (13), from METR's
+   own host with no token, as D-219 clause 2 read it. `long-tasks` ("Long tasks"), its family (the board alone) and its
+   October thresholds (`value_window` 401.5, `close_call` 43.7; the file is unchanged, so the calibration of
+   `docs/research/issue-379-long-tasks-calibration.json` stands) return. `/v1/categories` names it, `/v1/boards`
+   publishes it and `/v1/recommendations` answers `task=long-tasks`: a public-contract gain this ADR covers.
+2. **Attribution as CC BY 4.0 section 3(a) requires:** the creator (METR), the copyright notice, the licence's name
+   and URI, and a link to the material. The citation is "Time-horizon data © METR: METR's Time Horizon 1.1,
+   https://metr.org/time-horizons/ (CC-BY-4.0, https://creativecommons.org/licenses/by/4.0/)", in the project's form
+   for CC BY data (Arena's, Epoch's), and travels in every payload that ranks on the board. The Credits screen names
+   METR with the licence "CC BY 4.0" and its URI. The value served is METR's own 50% horizon estimate, unchanged; only
+   the model's name is read into the registry's spelling.
+3. **`metr_time_horizons` leaves `board_tables.REMOVED_SOURCES`**, so the public copy keeps its rows and the refresh
+   record names it when it is silent (D-243), as any declared source.
+4. **The app half ships in the 1.2 app build (1.2.0, build 10):** the router's hint, its words and the surface's
+   Turkish name ("Uzun görevler") return there. Until the phone has them, `long-tasks` is served but no question is
+   routed to it; the engine half is safe to deploy first.
+
+**Rationale.** Golden Rule 1: the licence is now open and written. Golden Rule 3: a question about a long unattended job
+gets a list from the one board that measures it, rather than the nearest surface's.
+
+**Mitigation if violated:** without the credit, `/v1/boards` refuses an artifact holding METR's rows
+(`attributions_for` raises on an unattributed source); a removed-source entry left behind would strip them from the
+public copy every night. `tests/unit/test_metr.py` holds the declaration, the surface, the family, the credit and its
+licence, the route, the public copy and the refresh record.
+
+**Revisit when:** METR withdraws or changes the grant, METR publishes a Time Horizon file past 1.1 (a code edit:
+the file is pinned), or a licensed board of long autonomous work that is still updated ranks at least 15 models
+(D-218 clause 3), which would take `long-tasks`'s lead.
