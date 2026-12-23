@@ -23,3 +23,15 @@ A project adds its own scripts under the same rule: no model calls, runs in seco
 `.codex/hooks.json` for Codex). It enforces the git lines of the floor in `AGENTS.md` §4. **The statusline** is
 `.claude/statusline.py`: it runs the owner's own statusline command and appends DevFlow's segment; it reads files
 only and makes no network call.
+
+**This project's own.** The hosted engine on Fly.io is the only engine (D-222); the Mac runs none.
+
+| Script | Run by | Purpose |
+|---|---|---|
+| `deploy_hosted_engine.sh` | the night (`nightly_hosted.sh`, D-217, D-266); the owner by hand | derives the public artifact from the one `MODEL_RANKING_SERVED` names (required), deploys it to Fly.io and checks `/health` |
+| `nightly_hosted.sh` | the owner's `nightly-hosted.yml` | the night's refresh, its token-free preparation, and the deploy of the prepared copy |
+| `simulator_session.sh` | by hand | a development engine, build and simulator until Ctrl-C; `ios/app.sh` (the simulator only, against `make run`) is the path the owner's steps use |
+| `runner_verdict.sh` | sourced by `runner` | how a leg is recorded, skipped, and what the run may claim (REQ-FIX-004) |
+
+The refresh runs in the hosted night (`nightly_hosted.sh`, D-217); this repository installs no other refresher
+(D-173 clause 7).
