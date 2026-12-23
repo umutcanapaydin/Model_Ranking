@@ -176,16 +176,17 @@ final class BudgetReadingTests: OfflineTestCase {
         XCTAssertTrue(guidance.contains("medium for a price up to $8 per million tokens"), guidance)
         #if canImport(FoundationModels)
         if #available(iOS 26.0, macOS 26.0, *) {
-            let data = try JSONEncoder().encode(try ModelRouter.schema(for: surfaces, budgets: served))
-            let root = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
-            let choices = try RefinementBoundaryTests.closedChoices(in: root)
-            XCTAssertEqual(choices["budget"], ["low", "medium", "unlimited"])
-            XCTAssertEqual((root["x-order"] as? [String])?.last, "budget", "generated after every measured field")
-            // No budgets read, no budget field: the schema is the one measured before 1.2.
-            let bare = try JSONEncoder().encode(try ModelRouter.schema(for: surfaces, budgets: []))
-            let without = try XCTUnwrap(try JSONSerialization.jsonObject(with: bare) as? [String: Any])
+            // The budget is read in its own pass: measured, a budget field in the routing schema moved the
+            // search reading on 8 of 49 golden questions. The routing schema is the one measured before 1.2.
+            let routing = try JSONEncoder().encode(try ModelRouter.schema(for: surfaces))
+            let without = try XCTUnwrap(try JSONSerialization.jsonObject(with: routing) as? [String: Any])
             XCTAssertNil(try RefinementBoundaryTests.closedChoices(in: without)["budget"])
             XCTAssertEqual((without["x-order"] as? [String])?.last, "request")
+            let data = try JSONEncoder().encode(try XCTUnwrap(try ModelRouter.budgetSchema(for: served)))
+            let root = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+            XCTAssertEqual(try RefinementBoundaryTests.closedChoices(in: root)["budget"], ["low", "medium", "unlimited"])
+            XCTAssertEqual(root["x-order"] as? [String], ["budget"], "the budget pass asks for the budget alone")
+            XCTAssertNil(try ModelRouter.budgetSchema(for: []), "no budgets served, no budget pass")
         }
         #endif
     }
