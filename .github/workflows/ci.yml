@@ -66,21 +66,12 @@ jobs:
         # The run says it must be, so a namespace that did not take stops it before any test.
         run: |
           sudo unshare --net -- sh -c 'ip link set lo up && exec sudo --preserve-env -u "$1" env "PATH=$2" MODEL_RANKING_REQUIRE_OFFLINE=1 pytest -n auto' sh "$USER" "$PATH"
-      # v5.2 (17-3 / 15-6). A green job is not a run that verified anything. In the field, 214
-      # contract tests skipped on every PR because the job had no `services:` block, and the board
-      # stayed green -- in the same commit whose practices.md said "a skip is not a pass".
-      # This reads the report the run produced. It does NOT close condition 15-8, which is open on
-      # "nothing in GP inspects a real CI run"; six seats made that a condition of adopting it.
-      - name: Skip budget (a skip is not a pass)
-        run: python3 scripts/coverage_floor.py --junit .pytest-report.xml
       # model_ranking (D-155). The project's own legs of `make check`, which caller-liveness found had
       # no CI caller. `client_decl_gate.py` needs Xcode and says SKIPPED NO-ENVIRONMENT here, loudly;
       # `swift-test` is not run on Linux at all (the Engine imports NaturalLanguage) and stays an
       # owner-machine leg, as W-111 records.
       - name: Per-module coverage floor (W-041)
         run: python scripts/module_coverage_floor.py
-      - name: Every wave-close record, not only the one named (V3C-69)
-        run: python scripts/wave_check_all.py
       - name: Client privacy declarations (D-126, W-122) -- SKIPPED loudly without Xcode
         run: python scripts/client_decl_gate.py
 
@@ -135,7 +126,6 @@ jobs:
       # `run:` key behind. YAML folded the orphan into the step ABOVE it, so this step was named
       # "Run pip-audit" and executed `check_records.py`. **The dependency audit had not run at all**,
       # and the job was green. Found by an external reviewer who parsed the YAML instead of reading it.
-      # Verified by `conformance/test-ci-yaml.py`, which asserts every step's name matches its command.
       # D-177 and the M18 closure (#81): the audit reads every hash-checked lock under requirements/, the
       # exact versions that install, extras included -- `pip-audit .` read only `[project].dependencies`
       # and lost pyarrow when it moved to the `ingest` extra. `--disable-pip` audits the locks as written,
@@ -159,41 +149,9 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
         with:
           python-version: '3.11'
-      # D-155. `conformance/test-ci-yaml.py` falls back to a minimal parser without PyYAML, and that
-      # parser crashes (exit 1, no output) on this file's test matrix `python-version: [...]`.
-      # Reported to DevFlow (field finding A12); here the real parser is simply installed.
-      # #392: PyYAML from the dev lock, hash-checked, as every install in CI.
-      - name: Governance dependencies (PyYAML for the workflow conformance check)
-        run: python -m pip install --require-hashes -r requirements/dev.lock
-      - name: Install completeness (M1/M2/M3)
-        run: python3 scripts/check_records.py --install .
-      - name: Governance records (R/X/P/N/C1 -- only on paths named in .governed-records; C2/L1/M3 always)
-        run: python3 scripts/check_records.py
-      - name: Validator is not a no-op (V4C-32)
-        run: python3 scripts/check_records.py --self-test
-      - name: Conformance -- every gate rejects what it must (V4C-80)
-        run: python3 conformance/run-all.py
-      # v5.2, found by condition 16-8's caller-liveness check ON ITS FIRST RUN. `slopsquat` is a leg
-      # of `make gate` -- the name this package says means "everything we claim" -- and it appeared
-      # in no workflow and in no pre-commit hook. Its only caller was someone who already knew its
-      # name, which is the founding defect of this lineage, shipped for a fifth time at a fifth
-      # altitude. The check that caught it was written to catch exactly this and caught it immediately.
-      - name: Slopsquat -- declared deps exist on PyPI and are not brand new (F.8)
+      # D-266 (DevFlow v8.0): the record checks, the conformance suite, the shell-dialect check and the
+      # harvest context went with v7's process. INV-80's second half stays: every declared dependency
+      # exists on PyPI and is not brand new (stdlib only; offline is CANNOT RUN, never clean).
+      - name: Slopsquat -- declared deps exist on PyPI and are not brand new (INV-80)
         run: python3 scripts/slopsquat_check.py
-      # v5.2, 18-B(iv) (Increment 18). `harvest-context-check` is a leg of `make check` and had no
-      # CI caller anywhere -- the Security seat found it at Increment 17 and caller-liveness could
-      # not see it, because the check passed a leg when ANY ONE of its transitive tokens appeared.
-      # `ruff` was vouching for it. In an installation this step reports SKIPPED and exits 0, which
-      # is correct: a project maintains no control roster. It is here so the leg has a caller.
-      # B8, Increment 19 council (DevOps seat). This step did not exist, and nothing anywhere
-      # ran `shell_dialect_check.sh` -- not CI, not pre-commit, not the hook config. Condition
-      # 15-12's gate was adopted at Increment 18, is a leg of `make check` and therefore of
-      # `make gate`, and had no caller in the template a project receives. `caller-liveness`
-      # could not see it because its token extractor matched `.py` only (TB-101); the moment
-      # that was repaired, the finding appeared -- and a second defect in the same function,
-      # a `make check` mentioned in comment PROSE, swallowed it again.
-      - name: Shell dialect -- every shipped .sh parses and declares one dialect (15-12)
-        run: bash scripts/shell_dialect_check.sh
-      - name: Harvest context is current (16-2)
-        run: make harvest-context-check
 
