@@ -860,7 +860,7 @@ extension UIText {
     /// Every cap it names is the engine's (`/v1/budgets`); an amount it names is the reader's own.
     static func budgetLine(_ budget: AppliedBudget, _ language: Language) -> String? {
         let tr = language == .turkish
-        let cap = budget.cap.map { dollars($0) }
+        let cap = budget.cap.map { budgetDollars($0) }
         switch budget.source {
         case .none:
             return nil
@@ -874,22 +874,22 @@ extension UIText {
                 return tr ? "Sorundaki bütçe: 1M token başına en fazla $\(cap)."
                     : "Budget from your question: up to $\(cap) per 1M tokens."
             }
-            let asked = dollars(amount)
+            let asked = budgetDollars(amount)
             return tr
                 ? "Sorundaki bütçe: 1M token başına en fazla $\(asked). Motorun buna en yakın bütçesi en fazla $\(cap); bu yüzden fiyatı en fazla $\(cap) olan modeller gösteriliyor."
                 : "Budget from your question: up to $\(asked) per 1M tokens. The engine's nearest budget is up to $\(cap), so models priced up to $\(cap) are shown."
         case let .aboveEveryCap(amount):
             return tr
-                ? "Sorunda 1M token başına $\(dollars(amount)) geçiyor; bu, motorun her bütçesinin üstünde, bu yüzden bütçe uygulanmadı."
-                : "Your question names $\(dollars(amount)) per 1M tokens, above every budget the engine has, so no budget is applied."
+                ? "Sorunda 1M token başına $\(budgetDollars(amount)) geçiyor; bu, motorun her bütçesinin üstünde, bu yüzden bütçe uygulanmadı."
+                : "Your question names $\(budgetDollars(amount)) per 1M tokens, above every budget the engine has, so no budget is applied."
         case let .monthly(amount):
             return tr
-                ? "Ayda $\(dollars(amount)) bir abonelik fiyatı, token başına fiyat değil; bu yüzden bütçe uygulanmadı."
-                : "$\(dollars(amount)) a month is a subscription price, not a price per token, so no budget is applied."
+                ? "Ayda $\(budgetDollars(amount)) bir abonelik fiyatı, token başına fiyat değil; bu yüzden bütçe uygulanmadı."
+                : "$\(budgetDollars(amount)) a month is a subscription price, not a price per token, so no budget is applied."
         case let .unclearAmount(amount):
             return tr
-                ? "Sorunda $\(dollars(amount)) geçiyor ama 1M token başına mı, aylık mı belli değil; bu yüzden bütçe uygulanmadı."
-                : "Your question names $\(dollars(amount)) but not per 1M tokens or per month, so no budget is applied."
+                ? "Sorunda $\(budgetDollars(amount)) geçiyor ama 1M token başına mı, aylık mı belli değil; bu yüzden bütçe uygulanmadı."
+                : "Your question names $\(budgetDollars(amount)) but not per 1M tokens or per month, so no budget is applied."
         case .unreadable:
             return tr
                 ? "Sorun bir bütçe istiyor ama motorun bütçeleri okunamadı; bu yüzden tüm fiyatlar gösteriliyor."
@@ -917,14 +917,9 @@ extension UIText {
         case let .capped(cap):
             let shown = rows.entries.count
             return tr
-                ? "\(total) modelin \(shown) tanesi 1M token başına en fazla $\(dollars(cap)) bütçene uyuyor; bunu aşan ya da fiyatı olmayan \(rows.leftOut) model gösterilmiyor. Sıralar \(total) modelin tamamı içinde."
-                : "\(shown) of \(total) fit your budget of up to $\(dollars(cap)) per 1M tokens; \(rows.leftOut) over it or with no price are left out. Places are among all \(total)."
+                ? "\(total) modelin \(shown) tanesi 1M token başına en fazla $\(budgetDollars(cap)) bütçene uyuyor; bunu aşan ya da fiyatı olmayan \(rows.leftOut) model gösterilmiyor. Sıralar \(total) modelin tamamı içinde."
+                : "\(shown) of \(total) fit your budget of up to $\(budgetDollars(cap)) per 1M tokens; \(rows.leftOut) over it or with no price are left out. Places are among all \(total)."
         }
-    }
-
-    /// A dollar amount as the price lines write one (`money`), or as given below a cent.
-    private static func dollars(_ amount: Double) -> String {
-        money(amount) ?? "\(amount)"
     }
 
     /// Review M3 (#72): the combined list's standings are an old copy kept on this phone.
@@ -1045,4 +1040,9 @@ func effortName(_ effort: String, _ language: Language) -> String {
     case "unspecified": return "belirtilmemiş"
     default: return effort
     }
+}
+
+/// #650: a dollar amount in a budget sentence, as the price lines write one (`money`), or as given below a cent.
+private func budgetDollars(_ amount: Double) -> String {
+    money(amount) ?? "\(amount)"
 }
