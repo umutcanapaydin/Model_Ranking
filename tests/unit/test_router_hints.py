@@ -457,7 +457,7 @@ def test_only_the_wording_tier_builds_an_outcome_with_alternatives() -> None:
     )
 
 
-def test_the_routing_outcome_declares_the_six_fields_and_types_the_pin_reads() -> None:
+def test_the_routing_outcome_declares_the_seven_fields_and_types_the_pin_reads() -> None:
     """D-126's absolute boundary, asserted on the TYPE the router can return.
 
     `RoutingOutcome` carries a category id, a tier and a flag. There is no field a recommendation,
@@ -474,12 +474,22 @@ def test_the_routing_outcome_declares_the_six_fields_and_types_the_pin_reads() -
     fields = set(
         re.findall(r"^\s*(?:public\s+)?(?:let|var)\s+(\w+)\s*:[^{\n]*$", block, re.MULTILINE)
     )
-    # `reading` (D-169, M18-W3) is a closed enum (search, not a search, unsure): no text.
-    assert fields == {"categoryID", "tier", "unmeasured", "alternatives", "refinements", "reading"}, (
+    # `reading` (D-169, M18-W3) is a closed enum (search, not a search, unsure): no text. `budget` (#650,
+    # 1.2) is an `AppliedBudget`, built only in `Budget.swift` from an id `/v1/budgets` served (below).
+    assert fields == {"categoryID", "tier", "unmeasured", "alternatives", "refinements", "reading", "budget"}, (
         f"RoutingOutcome carries {sorted(fields)}; anything beyond a surface id, how it was chosen, "
-        "whether it is measured, the other surface ids it came close to and the declared "
-        "refinements it chose is a channel for an opinion the router may not have"
+        "whether it is measured, the other surface ids it came close to, the declared "
+        "refinements it chose and the engine's budget it is asked at is a channel for an opinion the router "
+        "may not have"
     )
+    assert re.search(r"var budget:\s*AppliedBudget\s*=\s*\.unlimited\s*$", block, re.MULTILINE), (
+        "`budget` must stay an `AppliedBudget`, starting at `unlimited`"
+    )
+    # #650: an `AppliedBudget` is built only in `Budget.swift` (its initialiser is `fileprivate`, and
+    # `make client-decls` holds its provenance), so its id is one the engine served or `unlimited`.
+    budget_source = _code((ROUTER.parent / "Budget.swift").read_text(encoding="utf-8"))
+    assert re.search(r"^\s*fileprivate init\(id: String, cap: Double\?, source: BudgetSource\)", budget_source,
+                     re.MULTILINE), "an `AppliedBudget` can be built outside `Budget.swift`"
     # M18-W3 review M1: `reading`'s TYPE is the closed enum, and the enum carries no value: a case
     # with a payload (`case said(String)`) would be a channel for the model's words.
     assert re.search(r"var reading:\s*InputReading\s*=\s*\.search\s*$", block, re.MULTILINE), (
@@ -948,9 +958,12 @@ def test_the_model_tier_hands_the_boundary_the_verdict_it_asked_for() -> None:
     assert asked == ["request"], "the schema no longer asks the model for its verdict"
     assert re.search(
         r"ModelOutputBoundary\.outcome\(\s*for: try\? content\.value\(String\.self, forProperty: \"surface\"\),"
-        r"\s*within: known,\s*refinements: refinements,\s*request: try\? content\.value\(String\.self, forProperty: \"request\"\)\)",
+        r"\s*within: known,\s*refinements: refinements,\s*request: try\? content\.value\(String\.self, forProperty: \"request\"\),"
+        # #650: and the budget it asked for, against the ids the engine served.
+        r"\s*budget: budgets\.isEmpty \? nil : try\? content\.value\(String\.self, forProperty: \"budget\"\),"
+        r"\s*budgets: budgets\)",
         code,
-    ), "the model tier does not hand the boundary the verdict its schema asked for"
+    ), "the model tier does not hand the boundary the verdict and the budget its schema asked for"
 
 
 def test_the_model_is_told_what_each_of_its_two_verdicts_means() -> None:

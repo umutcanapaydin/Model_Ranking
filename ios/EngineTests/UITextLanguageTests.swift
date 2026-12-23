@@ -16,6 +16,7 @@ final class UITextLanguageTests: OfflineTestCase {
     /// given one it knows: an unknown surface or label falls back to the engine's English on purpose.
     var sentences: [(String, (Language) -> String?)] {
         let chinese = Refinements.table[0]
+        let low = AppliedBudget.chosen(byModel: "low", among: [BudgetOption(id: "low", blendedCapPerM: 2)]) ?? .dropped
         return [
             ("metric", { UIText.metric("% resolved", $0) }),
             ("title", { UIText.title($0) }),
@@ -90,6 +91,10 @@ final class UITextLanguageTests: OfflineTestCase {
             ("boardsBehind", { UIText.boardsBehind($0) }),
             ("placeOn", { UIText.placeOn("SWE-bench Verified", place: 2, $0) }),
             ("keptAnswer", { UIText.keptAnswer(fetchedAt: Date(timeIntervalSince1970: 1_792_100_000), $0) }),
+            // #650 (1.2): the question's budget.
+            ("budgetLine", { UIText.budgetLine(low, $0) }),
+            ("dropBudget", { UIText.dropBudget($0) }),
+            ("budgetFit", { UIText.budgetFit(withinBudget([], budget: low, priced: true), of: 10, $0) }),
         ]
     }
 

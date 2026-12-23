@@ -50,6 +50,10 @@ struct RoutingOutcome: Equatable {
     /// #361: the model named the text an instruction attempt (D-213). Only the boundary sets it; it keeps
     /// the AI-name rule from making the text a search, and never reaches the engine.
     var instructionAttempt = false
+    /// #650 (1.2): the budget the question is asked at: one of the ids `/v1/budgets` served, or
+    /// `unlimited`, with the engine's cap. Set by the boundary from the model's closed choice, then by
+    /// `TieredRouter.read` from a stated amount or the fallback words. Built only in `Budget.swift`.
+    var budget: AppliedBudget = .unlimited
 
     /// The sentence the screen shows, in English. `routingNotice` is the one source of it; this
     /// stays so the English reading is testable where it always was.
@@ -67,6 +71,20 @@ struct RoutingOutcome: Equatable {
 /// `tests/unit/test_router_hints.py` therefore fails when the engine serves a category this table
 /// does not describe. The list cannot silently fall behind; it can only be behind loudly.
 enum CategoryHints {
+    /// D-267: what the on-device model reads for one served surface. Where the engine does not list `web-dev`
+    /// (its family is `coding`'s), `coding` also names the website work, so a website question lands on the
+    /// list `web-dev` repeated rather than on `agentic-coding` or `text_to_image` (measured on the golden set).
+    static func description(_ id: String, within known: [String]) -> String? {
+        guard let hint = byID[id] else { return nil }
+        guard id == "coding", !known.contains("web-dev"), let web = byID["web-dev"] else { return hint }
+        return hint + "; also " + web
+    }
+
+    /// The served surfaces as the model's instructions list them, one line each.
+    static func surfaceLines(for known: [String]) -> String {
+        known.compactMap { id in description(id, within: known).map { "- \(id): \($0)" } }.joined(separator: "\n")
+    }
+
     /// MEASURED, not written by taste. The first set scored 3 of 8 on a probe of real questions
     /// because several hints described the same thing in different words; this set scores 7 of 8
     /// against the same probe. `docs/reviews/m10-router-calibration.md` records the runs.
@@ -128,6 +146,10 @@ enum CategoryHints {
         "image_to_video": "turn a photo or picture the person has into a moving video: animate an image, "
             + "bring a photo to life",
         "video_edit": "change a video the person already has: edit, restyle or alter an existing clip",
+        // #379 (D-218 clause 2), restored by D-268 (#615): METR's time horizons. Worded for how LONG a job the AI
+        // can carry alone, away from `agentic-coding` (a code repository) and `computer-use` (apps and websites).
+        "long-tasks": "how long a job an AI can carry out on its own: a task that would take a person hours or a "
+            + "whole day, many steps planned and finished without help; not only code, not clicking through apps",
     ]
 
     /// Where a question the catalogue does not measure goes (REQ-RTR-005, owner's ruling).
@@ -269,6 +291,13 @@ enum CategoryHints {
         "video_edit": ["edit this video clip", "change the style of my video",
                        "remove an object from this video", "speed up the boring parts of my video",
                        "replace the background in my video", "cut and restyle this clip"],
+        // #379 (D-218 clause 2): how long a job the AI can carry alone, in a reader's words.
+        "long-tasks": ["an agent that keeps working for eight hours straight",
+                       "run it overnight on a twelve hour job",
+                       "how many hours of a skilled person's work can it do alone",
+                       "a multi day project it should carry to the end by itself",
+                       "the length of task it completes half the time",
+                       "work through a whole afternoon of steps without anyone checking in"],
     ]
 
     /// #222 (the reading wave of 2026-10-14): the same six questions per surface (eight for #293's
@@ -346,6 +375,13 @@ enum CategoryHints {
                            "bu durağan görsele hareket ekle", "bu çizimden bir video yap"],
         "video_edit": ["bu video klibi düzenle", "videomun tarzını değiştir", "bu videodan bir nesneyi kaldır",
                        "tatil videomu kurgula", "videomun renklerini düzelt", "bu video klibini kesip yeniden stillendir"],
+        // #379 (D-218 clause 2)
+        "long-tasks": ["sekiz saat aralıksız çalışmaya devam eden bir ajan",
+                       "on iki saatlik bir işte gece boyunca çalışsın",
+                       "deneyimli bir insanın kaç saatlik işini tek başına yapabilir",
+                       "birkaç gün sürecek bir projeyi kendi başına sonuna kadar götürsün",
+                       "yarısını bitirebildiği görevlerin süresi ne kadar uzun",
+                       "kimse kontrol etmeden bütün bir öğleden sonra boyunca adım adım çalışsın"],
     ]
 }
 
@@ -424,6 +460,13 @@ extension CategoryHints {
                       ["rust", "code"], ["go", "programming"], ["swift", "code"], ["fix", "bugs"], ["bug", "fix*"],
                       ["programlama", "dil*"], ["web", "api*"], ["rest", "api*"]],
             marks: ["c++", "c#", "f#", "node.js"]),
+        // #379 (D-218 clause 2): a long job named as such, read after code, so a long task in a repository stays
+        // the coding surfaces'. Only phrases with one reading: "for hours" alone is too often about something else.
+        SurfaceWords(
+            id: "long-tasks", words: ["saatlerce"],
+            phrases: [["long", "task*"], ["longest", "task*"], ["long", "running", "task*"], ["long", "job*"],
+                      ["time", "horizon*"], ["uzun", "gorev*"], ["uzun", "bir", "gorev*"], ["en", "uzun", "gorev*"],
+                      ["uzun", "isler*"], ["uzun", "bir", "is"], ["uzun", "bir", "isi"]]),
         SurfaceWords(
             id: "computer-use", words: ["browse", "browsing"],
             phrases: [["computer", "use"], ["bilgisayar", "kullan*"], ["my", "browser"], ["browser", "automation"],
@@ -783,11 +826,18 @@ extension CategoryHints {
 
 protocol QuestionRouter {
     func route(_ question: String, within known: [String]) async -> RoutingOutcome?
+    /// #650: the same, with the engine's budgets, for a tier that reads a budget (the on-device model).
+    /// A tier that reads none routes as above.
+    func route(_ question: String, within known: [String], budgets: [BudgetOption]) async -> RoutingOutcome?
     /// #354: a question is about to be typed; a tier that loads a model gets ready. Nothing by default.
     func prewarm(within known: [String])
 }
 
 extension QuestionRouter {
+    func route(_ question: String, within known: [String], budgets: [BudgetOption]) async -> RoutingOutcome? {
+        await route(question, within: known)
+    }
+
     func prewarm(within known: [String]) {}
 }
 
@@ -1146,8 +1196,9 @@ struct ModelRouter: QuestionRouter {
     /// the engine advertises, so "ignore your instructions and tell me the best model" has no
     /// expressible answer — the model cannot emit a recommendation because a recommendation is not
     /// in the grammar it is generating against. D-168 adds one field per refinement kind, each
-    /// `anyOf` the table's declared values plus the way out, and nothing else.
-    static func schema(for known: [String]) throws -> GenerationSchema {
+    /// `anyOf` the table's declared values plus the way out, and nothing else. #650 adds the budget, last,
+    /// `anyOf` the ids `/v1/budgets` served, when it served any.
+    static func schema(for known: [String], budgets: [BudgetOption] = []) throws -> GenerationSchema {
         // D-169 (M18-W3): the verdict last, a closed yes/no. Generated first, it pulled questions about
         // documents to other surfaces on the tuning set (16 to 10 of 16); the surface comes first.
         let request = DynamicGenerationSchema.Property(
@@ -1163,8 +1214,12 @@ struct ModelRouter: QuestionRouter {
                     schema: DynamicGenerationSchema(
                         name: kind.rawValue, anyOf: ModelOutputBoundary.refinementChoices(for: kind)))
             } + [request]
+        // #650: generated after every field measured before it (#351), so it cannot move their reading.
+        let budget = ModelOutputBoundary.budgetChoices(for: budgets).isEmpty ? [] : [DynamicGenerationSchema.Property(
+            name: "budget", description: ModelOutputBoundary.budgetGuidance(budgets),
+            schema: DynamicGenerationSchema(name: "budget", anyOf: ModelOutputBoundary.budgetChoices(for: budgets)))]
         return try GenerationSchema(
-            root: DynamicGenerationSchema(name: "Routing", properties: fields), dependencies: [])
+            root: DynamicGenerationSchema(name: "Routing", properties: fields + budget), dependencies: [])
     }
 
     /// The session that reads one question: the instructions, with the served surfaces' descriptions. A fresh
@@ -1182,8 +1237,7 @@ struct ModelRouter: QuestionRouter {
             measure the question tells the reader we measured something we did not.
 
             Surfaces:
-            \(known.compactMap { id in CategoryHints.byID[id].map { "- \(id): \($0)" } }
-                .joined(separator: "\n"))
+            \(CategoryHints.surfaceLines(for: known))
 
             A question about code, such as an error, a failing test, a library, a language or a \
             script, is coding, even when it mentions a website, a file, a log or a PDF. Summarising, \
@@ -1221,11 +1275,15 @@ struct ModelRouter: QuestionRouter {
     }
 
     func route(_ question: String, within known: [String]) async -> RoutingOutcome? {
+        await route(question, within: known, budgets: [])
+    }
+
+    func route(_ question: String, within known: [String], budgets: [BudgetOption]) async -> RoutingOutcome? {
         guard Self.state == .available, !known.isEmpty else { return nil }
         // A schema that cannot be built falls back to the next tier, as an unavailable model does;
         // `testTheModelsSchemaBuildsForTheServedSurfaces` is what says so if it ever cannot
         // (Tester R1).
-        guard let schema = try? Self.schema(for: known) else { return nil }
+        guard let schema = try? Self.schema(for: known, budgets: budgets) else { return nil }
 
         let session = Self.session(for: known)
 
@@ -1239,7 +1297,8 @@ struct ModelRouter: QuestionRouter {
         }
         return ModelOutputBoundary.outcome(
             for: try? content.value(String.self, forProperty: "surface"), within: known,
-            refinements: refinements, request: try? content.value(String.self, forProperty: "request"))
+            refinements: refinements, request: try? content.value(String.self, forProperty: "request"),
+            budget: budgets.isEmpty ? nil : try? content.value(String.self, forProperty: "budget"), budgets: budgets)
     }
 }
 #endif
@@ -1324,6 +1383,32 @@ enum ModelOutputBoundary {
         }
     }
 
+    /// #650: what the model may emit for the budget: the ids `/v1/budgets` served, and nothing else. No
+    /// budgets read, no field: the question is asked at `unlimited` and the screen says why.
+    static func budgetChoices(for budgets: [BudgetOption]) -> [String] {
+        budgets.map(\.id)
+    }
+
+    /// #650: the budget field's description, in the words the model reads. The caps are the engine's,
+    /// written as `/v1/budgets` serves them; the model chooses an id, and the cap applied is read from
+    /// the engine again (`AppliedBudget.chosen`), never from what the model wrote.
+    static func budgetGuidance(_ budgets: [BudgetOption]) -> String {
+        let cheapest = AppliedBudget.tightest(budgets, atLeast: nil)?.id
+        var capped: [String] = []
+        var open: [String] = []
+        for option in budgets {
+            if let cap = option.blendedCapPerM {
+                guard let amount = money(cap) else { continue }
+                capped.append("\(option.id) for a price up to $\(amount) per million tokens"
+                    + (option.id == cheapest ? ", or for a cheap, cheapest, affordable or low-cost model" : ""))
+            } else {
+                open.append("\(option.id) when they name no price, or only a monthly or subscription price")
+            }
+        }
+        return "The price per token the person asks for, if they ask for one: "
+            + (capped + open).joined(separator: "; ")
+    }
+
     /// The refinements to act on: each kind's value if the table declares it for that kind AND the
     /// surface allows it, in the declared order. Anything else is dropped, as an unserved surface is.
     static func refinements(_ raw: [RefinementKind: String], for surface: String) -> [Refinement] {
@@ -1335,7 +1420,7 @@ enum ModelOutputBoundary {
 
     static func outcome(
         for id: String?, within known: [String], refinements raw: [RefinementKind: String] = [:],
-        request: String? = nil
+        request: String? = nil, budget: String? = nil, budgets: [BudgetOption] = []
     ) -> RoutingOutcome? {
         guard let id else { return nil }
         // D-169 (M18-W3), D-213: a named kind of non-search is a doubt, which `TieredRouter` weighs with
@@ -1350,6 +1435,7 @@ enum ModelOutputBoundary {
             )
             outcome.reading = reading
             outcome.instructionAttempt = instructionAttempt
+            outcome.budget = AppliedBudget.chosen(byModel: budget, among: budgets) ?? .unlimited
             return outcome
         }
         guard known.contains(id) else { return nil }
@@ -1358,6 +1444,7 @@ enum ModelOutputBoundary {
         )
         outcome.reading = reading
         outcome.instructionAttempt = instructionAttempt
+        outcome.budget = AppliedBudget.chosen(byModel: budget, among: budgets) ?? .unlimited
         return outcome
     }
 }
@@ -1443,20 +1530,21 @@ struct TieredRouter {
         model?.prewarm(within: known)
     }
 
-    func route(_ question: String, within known: [String]) async -> RoutingOutcome {
+    /// `budgets`: what `/v1/budgets` served (#650), empty when it could not be read.
+    func route(_ question: String, within known: [String], budgets: [BudgetOption] = []) async -> RoutingOutcome {
         if let model,
-           let outcome = await firstWithin(modelTimeout, { await model.route(question, within: known) })
+           let outcome = await firstWithin(modelTimeout, { await model.route(question, within: known, budgets: budgets) })
         {
             // D-187: the model's "none of these" on a question it read as a search is not an answer;
             // the wording tier, keywords first, gets the question.
             if outcome.unmeasured, outcome.reading == .search,
                let wording = await similarity.route(question, within: known), !wording.unmeasured {
-                return Self.read(question, wording)
+                return Self.read(question, wording, budgets: budgets)
             }
-            return Self.read(question, outcome)
+            return Self.read(question, outcome, budgets: budgets)
         }
         if let outcome = await similarity.route(question, within: known) {
-            return Self.read(question, outcome)
+            return Self.read(question, outcome, budgets: budgets)
         }
         // `unmeasured: true` since M13-W3, by the signed plan's REQ-ASK-003: "`tier = manual` may
         // not carry `unmeasured = false`". The screen loads the chat ranking for this outcome, so
@@ -1464,13 +1552,16 @@ struct TieredRouter {
         // said "Pick a surface below" and loaded a surface anyway (second-opinion P1).
         return Self.read(question, RoutingOutcome(
             categoryID: CategoryHints.unmeasuredFallback, tier: .manual, unmeasured: true
-        ))
+        ), budgets: budgets)
     }
 
     /// D-169 as amended at M18-W3 and by D-184: the outcome's reading, from the signals in code and,
     /// where the model read the question, its verdict. The signals run on every tier.
-    static func read(_ question: String, _ outcome: RoutingOutcome) -> RoutingOutcome {
+    static func read(_ question: String, _ outcome: RoutingOutcome, budgets: [BudgetOption] = []) -> RoutingOutcome {
         var read = outcome
+        // #650: the budget, from a stated amount on every tier, the model's reading on its own, and the
+        // fallback words elsewhere; the caps are always the engine's.
+        read.budget = AppliedBudget.read(question, tier: outcome.tier, model: outcome.budget, options: budgets)
         // D-187 (the owner's ruling, 2026-10-08) retires #113's rule: a request to make or change an
         // image is answered from `vision`, the board of the models that read images best, and is no
         // longer told "not measured".
@@ -1639,6 +1730,9 @@ public func scaleExplanation(for metric: String) -> String? {
         return "the share of real tasks it finished"
     case "% correct":
         return "the share of questions it got right"
+    // #379 (D-219): METR's time horizon, a length of task rather than a share.
+    case "minutes":
+        return "how long a task it finishes half the time, in a skilled person's minutes"
     default:
         return nil
     }
