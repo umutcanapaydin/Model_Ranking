@@ -5,7 +5,7 @@ import XCTest
 /// a surface that says "website". Measured on the golden set with build 9's hints, a website question then went to
 /// `agentic-coding` or to `text_to_image`. Where `web-dev` is not served, `coding`'s description names the website
 /// work, so such a question lands on `coding`, whose list `web-dev` repeated.
-final class OneListOneTitleRoutingTests: XCTestCase {
+final class OneListOneTitleRoutingTests: OfflineTestCase {
     private let withWebDev = ["coding", "agentic-coding", "web-dev", "text_to_image"]
     private let withoutWebDev = ["coding", "agentic-coding", "text_to_image"]
 
