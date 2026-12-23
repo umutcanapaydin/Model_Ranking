@@ -7647,3 +7647,38 @@ merged has already been live for a night. What still holds: GitHub's branch prot
 locks and their audit (`make deps`, CI's `dep-audit`), the guard's refusals, and the owner's merge.
 
 **Revisit when:** one of these lets a defect reach a user, or the owner wants one back as a test of its own.
+
+## D-267 — One list, one title: a surface whose served family repeats an earlier one is not listed
+
+**Owner ruling:** 2026-12-23, in session *(translated)*: "Categories that give the same list: coding and web-dev,
+agentic-coding and computer-use, show the same top 10 today. The user must not see the same list under two titles.
+First see whether build 9 can be fixed from the server [...]. Propose which title stays, with the reason, and go on
+with that proposal."
+
+**Context.** The phone draws a surface's list from its family of boards, every board counting the same (D-188
+clause 4); `/v1/categories` publishes each family as served (D-259, D-260). On the night of 2026-12-23, `coding` and
+`web-dev` were served the same two boards (Arena text (coding), Arena WebDev), and `agentic-coding` and
+`computer-use` the same two (Agent Arena, Terminal-Bench 4.1): `computer-use`'s own board, OSWorld-Verified, is
+older than 90 days, so D-260 leaves it out. Build 9 builds its surface list and its routing from `/v1/categories`
+alone (`FrontDoor.surfaceChoices`, the router's `known`), so the server decides what it shows.
+
+**Decision.**
+1. `/v1/categories` lists a surface only when its family as served is not the same set of boards as a surface listed
+   before it in the engine's order (`CATEGORIES`). The answer's shape does not change.
+2. So `Coding` stays and `Web development` is not listed: the same boards, and `Coding` is the broader title, the one
+   a web question also reads as (the router's `coding` hint covers a question that mentions a web page, #73), and
+   Arena WebDev still counts in its list.
+3. `Agentic coding` stays and `Operating a computer` is not listed: without a fresh OSWorld-Verified, nothing that is
+   served measures clicking through apps and websites, and the list it showed was the agent boards'. It is listed
+   again, by the rule, the night its own board is fresh.
+4. `/v1/recommendations` still answers every surface, `web-dev` and `computer-use` included: the public `/v1`
+   contract keeps its tasks.
+
+**Rationale.** Golden Rule 3 (D-210): one correct list per question; a second title over the same list adds nothing
+and reads as a second measurement. The rule is derived from the served families, so it needs no list kept by hand.
+
+**Mitigation if violated:** a question the phone routed to a surface no longer listed goes to the nearest listed one,
+or, with nothing close, to the unmeasured disclosure (D-187). `tests/unit/test_one_list_one_title.py` holds clause 1.
+
+**Revisit when:** a surface's own board is fresh again (automatic), or the owner wants a surface listed with a
+family of its own.

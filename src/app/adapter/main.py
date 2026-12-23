@@ -1537,6 +1537,23 @@ def _family(led: dict[str, LedFamily], surface: str) -> LedFamily:
     return led.get(surface) or LedFamily(FAMILIES[surface], None)
 
 
+def _listed(led: dict[str, LedFamily]) -> list[CategorySpec]:
+    """D-267: the surfaces `/v1/categories` lists, in the engine's order. A surface whose family as served is the same
+    set of boards as a surface listed before it is not listed: the phone draws a surface's list from its family, every
+    board counting the same (D-188 clause 4), so it would show the same list under a second title. It is listed again
+    the day its family differs (computer-use, when its own OSWorld-Verified board is fresh again, D-260).
+    `/v1/recommendations` still answers it."""
+    seen: set[frozenset[str]] = set()
+    listed = []
+    for spec in CATEGORIES.values():
+        boards = frozenset(_family(led, spec.id).boards)
+        if boards in seen:
+            continue
+        seen.add(boards)
+        listed.append(spec)
+    return listed
+
+
 def _artifact_facts() -> tuple[dict[str, int | None], dict[str, float | None], dict[str, LedFamily]]:
     """Each surface's SECONDARY board age (D-138, REQ-UNC-002), its FLOOR (D-152, D-159) and its family as led
     (D-259), read from the served artifact over one connection. The floor is derived from the surface's own board
@@ -1662,7 +1679,7 @@ def categories() -> dict[str, Any]:
                 "secondary_benchmark": spec.secondary_benchmark,
                 "secondary_age_days": ages.get(spec.id),
             }
-            for spec in CATEGORIES.values()
+            for spec in _listed(led)  # D-267: never the same list under two titles
         ],
         "coding_intent_surfaces": list(CODING_INTENT),
         "surfaces_are_ranked": False,
