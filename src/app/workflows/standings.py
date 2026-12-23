@@ -21,7 +21,6 @@ import sqlite3
 from dataclasses import dataclass
 from typing import Any
 
-from app.clients import metr
 from app.workflows import access_served
 from app.workflows.categories import CATEGORIES
 from app.workflows.rank import (
@@ -87,9 +86,15 @@ def _evidence(rows: list[_Row]) -> _Row:
     return ordered[0]
 
 
-#: D-268: a board whose rows carry no date, dated by the day its publisher last updated it. Without this its age is
-#: unknown, and an unknown age never reads as old (D-259), so a board its publisher stopped would be served as current.
-PUBLISHER_LAST_UPDATED: dict[str, str] = {metr.SOURCE_NAME: metr.LAST_UPDATED}
+#: D-268 clause 5: a board whose rows carry no date, dated by the day its publisher last updated it. Without this its
+#: age is unknown, and an unknown age never reads as old (D-259), so a board its publisher stopped would be served as
+#: current. METR's file dates no evaluation (a `release_date` is a model's, D-139); its page says it "is no longer
+#: actively updated", and its last model was added on 2026-05-08 (read from the published page, D-256). Keyed by
+#: source and by benchmark (`app.clients.metr.SOURCE_NAME`, `.BENCHMARK`; a test holds them equal); kept here, not in
+#: the client, because the serving process never loads a fetcher.
+METR_LAST_UPDATED = "2026-05-08"
+PUBLISHER_LAST_UPDATED: dict[str, str] = {"metr_time_horizons": METR_LAST_UPDATED}
+PUBLISHER_LAST_UPDATED_BY_BENCHMARK: dict[str, str] = {"METR time horizon": METR_LAST_UPDATED}
 
 
 def evidence_dates(conn: sqlite3.Connection) -> dict[str, str | None]:

@@ -257,3 +257,11 @@ def test_long_tasks_answer_discloses_that_metrs_board_is_old(tmp_path: Path, mon
 
     answer = TestClient(adapter.app).get("/v1/recommendations", params={"task": "long-tasks"}).json()
     assert answer["answers"][0]["stale_notice"], "an old board is served with no age notice"
+
+
+def test_the_publisher_date_names_metrs_own_source_and_benchmark() -> None:
+    """D-268 clause 5: the serving side keys METR's last update by the names its client writes."""
+    from app.clients import metr
+    from app.workflows.standings import PUBLISHER_LAST_UPDATED, PUBLISHER_LAST_UPDATED_BY_BENCHMARK
+
+    assert PUBLISHER_LAST_UPDATED[metr.SOURCE_NAME] == PUBLISHER_LAST_UPDATED_BY_BENCHMARK[metr.BENCHMARK]

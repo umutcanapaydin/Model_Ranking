@@ -27,7 +27,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from app.clients import metr
 from app.workflows.categories import CategorySpec, get_category
 from app.workflows.floors import derived_floor
 from app.workflows.rank import (
@@ -41,6 +40,7 @@ from app.workflows.rank import (
 )
 from app.workflows.schema import EFFORT_UNSPECIFIED, open_readonly
 from app.workflows.serialize import recommendation_json
+from app.workflows.standings import PUBLISHER_LAST_UPDATED_BY_BENCHMARK
 
 if TYPE_CHECKING:  # imported inside `main` at run time, as before
     from app.workflows.subscribe import BudgetShutout
@@ -54,8 +54,6 @@ CLOSE_CALL_PTS = 1.5
 VALUE_WINDOW_ELO = 30.0
 CLOSE_CALL_ELO = 8.0
 STALE_NOTICE_DAYS = 90  # REQ-REC-006
-#: D-268: the publisher-dated boards (`standings.PUBLISHER_LAST_UPDATED`), by the benchmark a surface names.
-PUBLISHER_LAST_UPDATED_BY_BENCHMARK: dict[str, str] = {metr.BENCHMARK: metr.LAST_UPDATED}
 # REQ-REC-010: scores reach the JSON contract ROUNDED. Arena hands us
 # 1481.5937567329202; an app rendering that is showing precision the benchmark
 # does not have. Ranking, Pareto and threshold comparisons keep the raw value —

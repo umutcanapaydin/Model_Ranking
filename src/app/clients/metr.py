@@ -27,10 +27,6 @@ SOURCE_NAME = "metr_time_horizons"
 BENCHMARK = "METR time horizon"
 METRIC = "minutes"
 SITE_URL = "https://metr.org/time-horizons/"
-#: D-268 (the METR tester's B1): METR's file dates no evaluation (a `release_date` is a model's, D-139), so its rows are
-#: undated and an old board would read as current. METR's page says the page "is no longer actively updated"; its last
-#: model was added on this day (read from the published page, D-256). The board's age is counted from it.
-LAST_UPDATED = "2026-05-08"
 DATA_URL = "https://metr.org/assets/benchmark_results_1_1.yaml"
 _TIMEOUT_S = 60.0
 #: The harness a row names where METR names no scaffold for the model.
